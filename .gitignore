@@ -1,0 +1,28 @@
+# macOS / editor cruft
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# IDE / editor
+.vscode/
+.idea/
+.fleet/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+
+# Local env / secrets (defense in depth — backend has its own too)
+.env
+.env.local
+.env.*.local
+
+# Build artefacts that might land at repo root accidentally
+/build/
+/dist/
+/out/
