@@ -90,11 +90,21 @@ class DatabaseSeeder extends Seeder
 
     protected function admin(): void
     {
-        $admin = User::updateOrCreate(
+        User::updateOrCreate(
             ['phone' => '+254700000001'],
             [
                 'name'  => 'Platform Admin',
                 'email' => 'admin@waterplug.local',
+                'role'  => 'admin',
+                'password' => Hash::make('password'),
+                'phone_verified_at' => now(),
+            ],
+        );
+        User::updateOrCreate(
+            ['phone' => '+254700000002'],
+            [
+                'name'  => 'Test Admin',
+                'email' => 'admin@waterplug.com',
                 'role'  => 'admin',
                 'password' => Hash::make('password'),
                 'phone_verified_at' => now(),
