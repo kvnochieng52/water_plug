@@ -253,7 +253,7 @@ class SupplierHomeScreen extends ConsumerWidget {
               minimumSize: const Size.fromHeight(50),
             ),
             icon: const Icon(Icons.edit),
-            label: const Text('Edit profile & areas'),
+            label: const Text('Edit profile'),
             onPressed: () => context.push('/supplier/onboarding'),
           ),
         ],

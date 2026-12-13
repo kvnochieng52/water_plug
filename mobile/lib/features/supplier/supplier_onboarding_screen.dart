@@ -15,6 +15,8 @@ const _brandGreen = Color(0xFF00A651);
 
 /// First-time supplier profile setup AND later edit-profile.
 /// Visually mirrors [RegisterSupplierScreen] so the two flows feel identical.
+/// Products (capacities + prices) live on the separate /supplier/products
+/// screen and are intentionally not duplicated here.
 class SupplierOnboardingScreen extends ConsumerStatefulWidget {
   const SupplierOnboardingScreen({super.key});
 
@@ -35,13 +37,9 @@ class _SupplierOnboardingScreenState
   final _tagline = TextEditingController();
   final _bio = TextEditingController();
 
-  List<Map<String, dynamic>> _remoteAreas = const [];
-  List<Map<String, dynamic>> _remoteCapacities = const [];
   bool _loading = true;
   String? _loadError;
 
-  final Set<int> _selectedAreas = {};
-  final Map<int, TextEditingController> _prices = {};
   final List<SupplierBranch> _branches = [];
   String? _logoPath;        // local path when user picks a new file
   String? _remoteLogoUrl;   // remote URL rendered until replaced
@@ -63,9 +61,6 @@ class _SupplierOnboardingScreenState
     _phone.text = user?.phone ?? '';
 
     try {
-      final areas = await _api.fetchAreas();
-      final capacities = await _api.fetchCapacities();
-
       Map<String, dynamic>? profile;
       if (token != null) {
         try {
@@ -80,9 +75,6 @@ class _SupplierOnboardingScreenState
 
       final cached = store.supplierForUser(user?.id ?? -1);
       setState(() {
-        _remoteAreas = areas;
-        _remoteCapacities = capacities;
-
         _business.text = (profile?['business_name'] as String?) ??
             cached?.businessName ?? '';
         _idNumber.text = (profile?['id_number'] as String?) ??
@@ -99,34 +91,7 @@ class _SupplierOnboardingScreenState
             _remoteLogoUrl = _storageUrlFor(rawPath);
           }
         }
-        _logoPath = cached?.logoPath; // may be a local picked path
-
-        _selectedAreas
-          ..clear()
-          ..addAll(((profile?['areas'] as List?) ?? const [])
-              .map((a) => (a as Map)['id'] as int));
-        if (_selectedAreas.isEmpty && cached != null) {
-          _selectedAreas.addAll(cached.areaIds);
-        }
-
-        final serverPrices = <int, double>{};
-        for (final c in (profile?['capacities'] as List? ?? const [])) {
-          final m = c as Map;
-          final id = (m['id'] as num).toInt();
-          final pivot = m['pivot'] as Map?;
-          final price = pivot == null
-              ? null
-              : double.tryParse('${pivot['price_kes']}');
-          if (price != null) serverPrices[id] = price;
-        }
-
-        for (final c in capacities) {
-          final id = (c['id'] as num).toInt();
-          final p = serverPrices[id] ?? cached?.capacityPrices[id];
-          _prices[id] = TextEditingController(
-            text: p == null ? '' : p.toStringAsFixed(0),
-          );
-        }
+        _logoPath = cached?.logoPath;
 
         _branches
           ..clear()
@@ -157,11 +122,7 @@ class _SupplierOnboardingScreenState
     }
   }
 
-  String _storageUrlFor(String path) {
-    // /storage/<path> relative to the API base URL.
-    final base = _api.storageBaseUrl;
-    return '$base/storage/$path';
-  }
+  String _storageUrlFor(String path) => '${_api.storageBaseUrl}/storage/$path';
 
   @override
   void dispose() {
@@ -171,9 +132,6 @@ class _SupplierOnboardingScreenState
     _idNumber.dispose();
     _tagline.dispose();
     _bio.dispose();
-    for (final c in _prices.values) {
-      c.dispose();
-    }
     super.dispose();
   }
 
@@ -259,21 +217,10 @@ class _SupplierOnboardingScreenState
     );
   }
 
-  Map<int, double> _collectedPrices() {
-    final out = <int, double>{};
-    for (final e in _prices.entries) {
-      final v = double.tryParse(e.value.text.trim());
-      if (v != null && v > 0) out[e.key] = v;
-    }
-    return out;
-  }
-
   String? _validate() {
     if (_business.text.trim().isEmpty) return 'Business name is required';
     if (_idNumber.text.trim().isEmpty) return 'ID / business reg no is required';
     if (_branches.isEmpty) return 'Pin at least one branch on the map';
-    if (_selectedAreas.isEmpty) return 'Pick at least one area you serve';
-    if (_collectedPrices().isEmpty) return 'Set a price for at least one capacity';
     return null;
   }
 
@@ -319,8 +266,6 @@ class _SupplierOnboardingScreenState
         idNumber: _idNumber.text.trim(),
         tagline: _tagline.text.trim().isEmpty ? null : _tagline.text.trim(),
         bio: _bio.text.trim().isEmpty ? null : _bio.text.trim(),
-        areaIds: _selectedAreas.toList(),
-        capacityPrices: _collectedPrices(),
         branches: branchesPayload,
         logoPath: newLogo,
       );
@@ -328,8 +273,6 @@ class _SupplierOnboardingScreenState
       store.updateSupplierProfile(
         businessName: _business.text.trim(),
         idNumber: _idNumber.text.trim(),
-        areaIds: _selectedAreas,
-        capacityPrices: _collectedPrices(),
       );
       if (firstTime) store.payRegistration();
 
@@ -337,13 +280,13 @@ class _SupplierOnboardingScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(firstTime
-              ? 'You are live! Customers can now book you.'
+              ? 'Profile saved. Add your products next.'
               : 'Profile saved.'),
           backgroundColor: _brandGreen,
         ),
       );
       if (firstTime) {
-        context.go('/supplier');
+        context.go('/supplier/products');
       } else if (Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
       }
@@ -422,7 +365,7 @@ class _SupplierOnboardingScreenState
                           Text(
                             firstTime
                                 ? 'Register your bowser or tanker and start receiving orders.'
-                                : 'Update your details, logo, branches, areas and prices.',
+                                : 'Update your details, logo and branches.',
                             textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.grey),
                           ),
@@ -512,29 +455,6 @@ class _SupplierOnboardingScreenState
                             onEdit: _editBranch,
                             onRemove: _removeBranch,
                           ),
-                          const SizedBox(height: 20),
-
-                          // --- Areas ---
-                          _section('Areas you serve'),
-                          _AreasPicker(
-                            areas: _remoteAreas,
-                            selected: _selectedAreas,
-                            onToggle: (id, v) => setState(() {
-                              if (v) {
-                                _selectedAreas.add(id);
-                              } else {
-                                _selectedAreas.remove(id);
-                              }
-                            }),
-                          ),
-                          const SizedBox(height: 20),
-
-                          // --- Capacities & prices ---
-                          _section('Capacities & prices'),
-                          _CapacitiesEditor(
-                            capacities: _remoteCapacities,
-                            controllers: _prices,
-                          ),
                           const SizedBox(height: 24),
 
                           FilledButton.icon(
@@ -552,10 +472,10 @@ class _SupplierOnboardingScreenState
                                     ),
                                   )
                                 : Icon(firstTime
-                                    ? Icons.check
+                                    ? Icons.arrow_forward
                                     : Icons.save),
                             label: Text(firstTime
-                                ? (_busy ? 'Activating…' : 'Create supplier account')
+                                ? (_busy ? 'Saving…' : 'Continue to products')
                                 : (_busy ? 'Saving…' : 'Save profile')),
                             onPressed:
                                 _busy ? null : () => _submit(firstTime: firstTime),
@@ -563,7 +483,7 @@ class _SupplierOnboardingScreenState
                           const SizedBox(height: 8),
                           if (firstTime)
                             Text(
-                              'Registration is free. Your account goes live as soon as you save.',
+                              'Next step: list the water sizes you deliver and their prices.',
                               style: TextStyle(
                                   color: Colors.grey.shade700, fontSize: 12),
                               textAlign: TextAlign.center,
@@ -588,89 +508,6 @@ class _SupplierOnboardingScreenState
           ),
         ),
       );
-}
-
-class _AreasPicker extends StatelessWidget {
-  const _AreasPicker({
-    required this.areas,
-    required this.selected,
-    required this.onToggle,
-  });
-  final List<Map<String, dynamic>> areas;
-  final Set<int> selected;
-  final void Function(int id, bool v) onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    if (areas.isEmpty) {
-      return const Text('No areas defined yet.',
-          style: TextStyle(color: Colors.grey));
-    }
-    return Wrap(
-      spacing: 8,
-      runSpacing: 4,
-      children: areas.map((a) {
-        final id = (a['id'] as num).toInt();
-        final name = a['name'] as String? ?? '—';
-        final region = a['region'] as String? ?? '';
-        return FilterChip(
-          avatar: const Icon(Icons.place, size: 16),
-          label: Text(region.isEmpty ? name : '$name · $region'),
-          selected: selected.contains(id),
-          onSelected: (v) => onToggle(id, v),
-        );
-      }).toList(),
-    );
-  }
-}
-
-class _CapacitiesEditor extends StatelessWidget {
-  const _CapacitiesEditor({
-    required this.capacities,
-    required this.controllers,
-  });
-  final List<Map<String, dynamic>> capacities;
-  final Map<int, TextEditingController> controllers;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: capacities.map((c) {
-        final id = (c['id'] as num).toInt();
-        final label = c['label'] as String? ?? '${c['litres']} L';
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.blue.shade50,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.local_drink, color: Colors.blue),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(width: 110, child: Text(label)),
-              Expanded(
-                child: TextField(
-                  controller: controllers[id],
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    prefixText: 'KES ',
-                    hintText: 'Price per tank',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      }).toList(),
-    );
-  }
 }
 
 class _BranchesList extends StatelessWidget {

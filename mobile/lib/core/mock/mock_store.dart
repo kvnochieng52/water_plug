@@ -428,14 +428,14 @@ class MockStore extends ChangeNotifier {
   void updateSupplierProfile({
     String? businessName,
     String? idNumber,
-    required Set<int> areaIds,
-    required Map<int, double> capacityPrices,
+    Set<int>? areaIds,
+    Map<int, double>? capacityPrices,
   }) {
     final s = supplierForUser(_currentUser!.id)!;
     if (businessName != null && businessName.isNotEmpty) s.businessName = businessName;
     if (idNumber != null && idNumber.isNotEmpty) s.idNumber = idNumber;
-    s.areaIds = {...areaIds};
-    s.capacityPrices = {...capacityPrices};
+    if (areaIds != null) s.areaIds = {...areaIds};
+    if (capacityPrices != null) s.capacityPrices = {...capacityPrices};
     notifyListeners();
   }
 
