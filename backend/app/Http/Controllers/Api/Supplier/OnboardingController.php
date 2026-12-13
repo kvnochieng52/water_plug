@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\Supplier;
+use App\Models\SupplierBranch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class OnboardingController extends Controller
@@ -23,7 +25,7 @@ class OnboardingController extends Controller
     public function show(Request $request): JsonResponse
     {
         $supplier = $request->user()->supplier()
-            ->with(['areas', 'capacities'])
+            ->with(['areas', 'capacities', 'branches'])
             ->firstOrCreate(['user_id' => $request->user()->id]);
 
         return response()->json([
@@ -103,14 +105,48 @@ class OnboardingController extends Controller
             'capacities'          => ['sometimes', 'array', 'min:1'],
             'capacities.*.capacity_id' => ['required_with:capacities', 'integer', 'exists:capacities,id'],
             'capacities.*.price_kes'   => ['required_with:capacities', 'numeric', 'min:1', 'max:1000000'],
+
+            // Logo upload + branches (multipart). Both optional on edit — if
+            // present we replace the stored values.
+            'logo'     => ['sometimes', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'branches' => ['sometimes', 'string'],
         ]);
+
+        $branches = null;
+        if (array_key_exists('branches', $data) && $data['branches'] !== null) {
+            $branches = json_decode($data['branches'], true);
+            if (!is_array($branches) || empty($branches)) {
+                return response()->json([
+                    'message' => 'Add at least one branch / service location.',
+                ], 422);
+            }
+            foreach ($branches as $b) {
+                validator($b, [
+                    'label'   => ['required', 'string', 'max:120'],
+                    'address' => ['required', 'string', 'max:255'],
+                    'lat'     => ['required', 'numeric', 'between:-90,90'],
+                    'lng'     => ['required', 'numeric', 'between:-180,180'],
+                ])->validate();
+            }
+        }
 
         $supplier = Supplier::firstOrCreate(['user_id' => $request->user()->id]);
 
-        DB::transaction(function () use ($supplier, $data) {
-            $scalars = collect($data)->except(['area_ids', 'capacities'])->all();
+        DB::transaction(function () use ($supplier, $data, $branches, $request) {
+            $scalars = collect($data)
+                ->except(['area_ids', 'capacities', 'branches', 'logo'])
+                ->all();
             if (!empty($scalars)) {
                 $supplier->fill($scalars);
+                $supplier->save();
+            }
+
+            if ($request->hasFile('logo')) {
+                if ($supplier->profile_photo) {
+                    Storage::disk('public')->delete($supplier->profile_photo);
+                }
+                $supplier->profile_photo = $request->file('logo')
+                    ->store('supplier_logos', 'public');
                 $supplier->save();
             }
 
@@ -123,6 +159,24 @@ class OnboardingController extends Controller
                     $c['capacity_id'] => ['price_kes' => $c['price_kes']],
                 ])->all();
                 $supplier->capacities()->sync($pivot);
+            }
+
+            if ($branches !== null) {
+                $supplier->branches()->delete();
+                foreach ($branches as $b) {
+                    SupplierBranch::create([
+                        'supplier_id' => $supplier->id,
+                        'label'       => $b['label'],
+                        'address'     => $b['address'],
+                        'lat'         => $b['lat'],
+                        'lng'         => $b['lng'],
+                    ]);
+                }
+                $first = $branches[0];
+                $supplier->base_address = $first['address'];
+                $supplier->base_lat     = $first['lat'];
+                $supplier->base_lng     = $first['lng'];
+                $supplier->save();
             }
         });
 

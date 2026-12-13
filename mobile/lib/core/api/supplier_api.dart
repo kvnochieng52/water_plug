@@ -14,6 +14,8 @@ class SupplierApi {
 
   /// POST /api/supplier/onboarding — save a partial profile update.
   /// Any null/omitted field is left untouched on the server side.
+  /// When [logoPath] or [branches] are provided the request is sent as
+  /// multipart (matching the register-supplier endpoint's contract).
   Future<Map<String, dynamic>> updateProfile({
     required String token,
     String? businessName,
@@ -22,29 +24,68 @@ class SupplierApi {
     String? bio,
     List<int>? areaIds,
     Map<int, double>? capacityPrices,
+    List<Map<String, dynamic>>? branches,
+    String? logoPath,
   }) async {
-    final payload = <String, dynamic>{};
-    if (businessName != null) payload['business_name'] = businessName;
-    if (idNumber != null) payload['id_number'] = idNumber;
-    if (tagline != null) payload['tagline'] = tagline;
-    if (bio != null) payload['bio'] = bio;
-    if (areaIds != null) payload['area_ids'] = areaIds;
-    if (capacityPrices != null) {
-      payload['capacities'] = capacityPrices.entries
-          .map((e) => {'capacity_id': e.key, 'price_kes': e.value})
-          .toList();
+    final needsMultipart = logoPath != null || branches != null;
+
+    if (!needsMultipart) {
+      final payload = <String, dynamic>{};
+      if (businessName != null) payload['business_name'] = businessName;
+      if (idNumber != null) payload['id_number'] = idNumber;
+      if (tagline != null) payload['tagline'] = tagline;
+      if (bio != null) payload['bio'] = bio;
+      if (areaIds != null) payload['area_ids'] = areaIds;
+      if (capacityPrices != null) {
+        payload['capacities'] = capacityPrices.entries
+            .map((e) => {'capacity_id': e.key, 'price_kes': e.value})
+            .toList();
+      }
+      final res = await _client.post(
+        _u('/supplier/onboarding'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode(payload),
+      );
+      return _parseOrThrow(res);
     }
 
-    final res = await _client.post(
-      _u('/supplier/onboarding'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-      body: jsonEncode(payload),
-    );
+    final req = http.MultipartRequest('POST', _u('/supplier/onboarding'))
+      ..headers['Accept'] = 'application/json'
+      ..headers['Authorization'] = 'Bearer $token';
+    if (businessName != null) req.fields['business_name'] = businessName;
+    if (idNumber != null) req.fields['id_number'] = idNumber;
+    if (tagline != null) req.fields['tagline'] = tagline;
+    if (bio != null) req.fields['bio'] = bio;
+    if (areaIds != null) {
+      for (var i = 0; i < areaIds.length; i++) {
+        req.fields['area_ids[$i]'] = '${areaIds[i]}';
+      }
+    }
+    if (capacityPrices != null) {
+      var i = 0;
+      for (final e in capacityPrices.entries) {
+        req.fields['capacities[$i][capacity_id]'] = '${e.key}';
+        req.fields['capacities[$i][price_kes]'] = '${e.value}';
+        i++;
+      }
+    }
+    if (branches != null) {
+      req.fields['branches'] = jsonEncode(branches);
+    }
+    if (logoPath != null && logoPath.isNotEmpty) {
+      req.files.add(await http.MultipartFile.fromPath('logo', logoPath));
+    }
 
+    final streamed = await req.send();
+    final res = await http.Response.fromStream(streamed);
+    return _parseOrThrow(res);
+  }
+
+  Map<String, dynamic> _parseOrThrow(http.Response res) {
     final body = res.body.isEmpty ? <String, dynamic>{} : jsonDecode(res.body);
     if (res.statusCode < 200 || res.statusCode >= 300) {
       final map = body is Map<String, dynamic> ? body : const <String, dynamic>{};
@@ -54,6 +95,19 @@ class SupplierApi {
       throw AuthApiException(message, res.statusCode);
     }
     return body as Map<String, dynamic>;
+  }
+
+  /// GET /api/supplier/onboarding — current supplier profile with areas,
+  /// capacities, and branches eager-loaded. Used to prefill the edit screen.
+  Future<Map<String, dynamic>> fetchProfile({required String token}) async {
+    final res = await _client.get(
+      _u('/supplier/onboarding'),
+      headers: {
+        'Accept': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+    );
+    return _parseOrThrow(res);
   }
 
   /// GET /api/areas — area reference list keyed by DB id.
