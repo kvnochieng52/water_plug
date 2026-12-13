@@ -25,7 +25,7 @@
                 <div>
                     <label class="block text-sm font-medium text-slate-700 mb-1" for="email">Email</label>
                     <input id="email" name="email" type="email" required autofocus
-                           value="{{ old('email', 'admin@waterplug.local') }}"
+                           value="{{ old('email') }}"
                            class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 </div>
                 <div>
@@ -42,9 +42,6 @@
                     Sign in
                 </button>
             </form>
-            <p class="mt-5 text-center text-xs text-slate-500">
-                Default seeded credentials: <code>admin@waterplug.local</code> / <code>password</code>
-            </p>
         </div>
     </div>
 </body>

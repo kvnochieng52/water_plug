@@ -13,8 +13,8 @@ class SignInScreen extends ConsumerStatefulWidget {
 }
 
 class _SignInScreenState extends ConsumerState<SignInScreen> {
-  final _phone = TextEditingController(text: '+254722000001');
-  final _password = TextEditingController(text: 'password');
+  final _phone = TextEditingController();
+  final _password = TextEditingController();
   final _authApi = AuthApi();
   bool _obscure = true;
   bool _submitting = false;
