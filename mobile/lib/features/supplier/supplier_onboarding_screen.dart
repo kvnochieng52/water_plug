@@ -13,6 +13,8 @@ import '../auth/location_picker_screen.dart';
 
 const _brandGreen = Color(0xFF00A651);
 
+/// First-time supplier profile setup AND later edit-profile.
+/// Visually mirrors [RegisterSupplierScreen] so the two flows feel identical.
 class SupplierOnboardingScreen extends ConsumerStatefulWidget {
   const SupplierOnboardingScreen({super.key});
 
@@ -26,74 +28,145 @@ class _SupplierOnboardingScreenState
   final _api = SupplierApi();
   final _picker = ImagePicker();
 
-  late final TextEditingController _business;
-  late final TextEditingController _idNumber;
-  late final TextEditingController _tagline;
-  late final TextEditingController _bio;
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  final _business = TextEditingController();
+  final _idNumber = TextEditingController();
+  final _tagline = TextEditingController();
+  final _bio = TextEditingController();
 
-  // Backend reference data — loaded on init.
   List<Map<String, dynamic>> _remoteAreas = const [];
   List<Map<String, dynamic>> _remoteCapacities = const [];
-  bool _loadingRefs = true;
-  String? _refsError;
+  bool _loading = true;
+  String? _loadError;
 
   final Set<int> _selectedAreas = {};
   final Map<int, TextEditingController> _prices = {};
   final List<SupplierBranch> _branches = [];
-  String? _logoPath;
+  String? _logoPath;        // local path when user picks a new file
+  String? _remoteLogoUrl;   // remote URL rendered until replaced
 
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
-    final store = ref.read(mockStoreProvider);
-    final s = store.supplierForUser(store.currentUser!.id);
-    _business = TextEditingController(text: s?.businessName ?? '');
-    _idNumber = TextEditingController(text: s?.idNumber ?? '');
-    _tagline = TextEditingController(text: s?.tagline ?? '');
-    _bio = TextEditingController();
-    if (s != null) {
-      _selectedAreas.addAll(s.areaIds);
-      _logoPath = s.logoPath;
-      _branches.addAll(s.branches.map((b) => SupplierBranch(
-            label: b.label,
-            address: b.address,
-            lat: b.lat,
-            lng: b.lng,
-          )));
-    }
-    _loadRefs(s);
+    _loadEverything();
   }
 
-  Future<void> _loadRefs(MockSupplier? existing) async {
+  Future<void> _loadEverything() async {
+    final store = ref.read(mockStoreProvider);
+    final user = store.currentUser;
+    final token = store.authToken;
+
+    _name.text = user?.name ?? '';
+    _phone.text = user?.phone ?? '';
+
     try {
       final areas = await _api.fetchAreas();
       final capacities = await _api.fetchCapacities();
+
+      Map<String, dynamic>? profile;
+      if (token != null) {
+        try {
+          final res = await _api.fetchProfile(token: token);
+          profile = res['supplier'] as Map<String, dynamic>?;
+        } catch (_) {
+          // Fall back to mock-store cache if the server call fails.
+        }
+      }
+
       if (!mounted) return;
+
+      final cached = store.supplierForUser(user?.id ?? -1);
       setState(() {
         _remoteAreas = areas;
         _remoteCapacities = capacities;
+
+        _business.text = (profile?['business_name'] as String?) ??
+            cached?.businessName ?? '';
+        _idNumber.text = (profile?['id_number'] as String?) ??
+            cached?.idNumber ?? '';
+        _tagline.text = (profile?['tagline'] as String?) ??
+            cached?.tagline ?? '';
+        _bio.text = (profile?['bio'] as String?) ?? '';
+
+        _remoteLogoUrl = profile?['profile_photo_url'] as String? ??
+            profile?['logo_url'] as String?;
+        if (_remoteLogoUrl == null) {
+          final rawPath = profile?['profile_photo'] as String?;
+          if (rawPath != null && rawPath.isNotEmpty) {
+            _remoteLogoUrl = _storageUrlFor(rawPath);
+          }
+        }
+        _logoPath = cached?.logoPath; // may be a local picked path
+
+        _selectedAreas
+          ..clear()
+          ..addAll(((profile?['areas'] as List?) ?? const [])
+              .map((a) => (a as Map)['id'] as int));
+        if (_selectedAreas.isEmpty && cached != null) {
+          _selectedAreas.addAll(cached.areaIds);
+        }
+
+        final serverPrices = <int, double>{};
+        for (final c in (profile?['capacities'] as List? ?? const [])) {
+          final m = c as Map;
+          final id = (m['id'] as num).toInt();
+          final pivot = m['pivot'] as Map?;
+          final price = pivot == null
+              ? null
+              : double.tryParse('${pivot['price_kes']}');
+          if (price != null) serverPrices[id] = price;
+        }
+
         for (final c in capacities) {
           final id = (c['id'] as num).toInt();
-          final existingPrice = existing?.capacityPrices[id];
+          final p = serverPrices[id] ?? cached?.capacityPrices[id];
           _prices[id] = TextEditingController(
-            text: existingPrice == null ? '' : existingPrice.toStringAsFixed(0),
+            text: p == null ? '' : p.toStringAsFixed(0),
           );
         }
-        _loadingRefs = false;
+
+        _branches
+          ..clear()
+          ..addAll(((profile?['branches'] as List?) ?? const [])
+              .map((b) => SupplierBranch(
+                    label: (b as Map)['label'] as String? ?? 'Branch',
+                    address: b['address'] as String? ?? '',
+                    lat: ((b['lat'] as num?) ?? 0).toDouble(),
+                    lng: ((b['lng'] as num?) ?? 0).toDouble(),
+                  )));
+        if (_branches.isEmpty && cached != null) {
+          _branches.addAll(cached.branches.map((b) => SupplierBranch(
+                label: b.label,
+                address: b.address,
+                lat: b.lat,
+                lng: b.lng,
+              )));
+        }
+
+        _loading = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _loadingRefs = false;
-        _refsError = 'Could not load areas/capacities: $e';
+        _loading = false;
+        _loadError = 'Could not load profile: $e';
       });
     }
   }
 
+  String _storageUrlFor(String path) {
+    // /storage/<path> relative to the API base URL.
+    final base = _api.storageBaseUrl;
+    return '$base/storage/$path';
+  }
+
   @override
   void dispose() {
+    _name.dispose();
+    _phone.dispose();
     _business.dispose();
     _idNumber.dispose();
     _tagline.dispose();
@@ -133,7 +206,10 @@ class _SupplierOnboardingScreenState
         imageQuality: 85,
       );
       if (picked == null) return;
-      setState(() => _logoPath = picked.path);
+      setState(() {
+        _logoPath = picked.path;
+        _remoteLogoUrl = null;
+      });
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not open image picker: $e')),
@@ -164,14 +240,17 @@ class _SupplierOnboardingScreenState
                 _pickLogo(ImageSource.camera);
               },
             ),
-            if (_logoPath != null)
+            if (_logoPath != null || _remoteLogoUrl != null)
               ListTile(
                 leading: const Icon(Icons.delete, color: Colors.red),
                 title: const Text('Remove logo',
                     style: TextStyle(color: Colors.red)),
                 onTap: () {
                   Navigator.pop(ctx);
-                  setState(() => _logoPath = null);
+                  setState(() {
+                    _logoPath = null;
+                    _remoteLogoUrl = null;
+                  });
                 },
               ),
           ],
@@ -228,6 +307,12 @@ class _SupplierOnboardingScreenState
               })
           .toList();
 
+      final newLogo = (_logoPath != null &&
+              !_logoPath!.startsWith('http://') &&
+              !_logoPath!.startsWith('https://'))
+          ? _logoPath
+          : null;
+
       await _api.updateProfile(
         token: token,
         businessName: _business.text.trim(),
@@ -237,7 +322,7 @@ class _SupplierOnboardingScreenState
         areaIds: _selectedAreas.toList(),
         capacityPrices: _collectedPrices(),
         branches: branchesPayload,
-        logoPath: _isRemoteLogo(_logoPath) ? null : _logoPath,
+        logoPath: newLogo,
       );
 
       store.updateSupplierProfile(
@@ -277,18 +362,15 @@ class _SupplierOnboardingScreenState
     }
   }
 
-  bool _isRemoteLogo(String? p) =>
-      p != null && (p.startsWith('http://') || p.startsWith('https://'));
-
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(mockStoreProvider);
-    final supplier = store.supplierForUser(store.currentUser!.id);
+    final supplier = store.supplierForUser(store.currentUser?.id ?? -1);
     final firstTime = supplier == null || supplier.registrationPaidAt == null;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(firstTime ? 'Complete your profile' : 'Edit profile'),
+        title: Text(firstTime ? 'Register as supplier' : 'Edit profile'),
         backgroundColor: _brandGreen,
         foregroundColor: Colors.white,
         automaticallyImplyLeading: !firstTime,
@@ -304,17 +386,17 @@ class _SupplierOnboardingScreenState
             ),
         ],
       ),
-      body: _loadingRefs
+      body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _refsError != null
+          : _loadError != null
               ? _ErrorBlock(
-                  message: _refsError!,
+                  message: _loadError!,
                   onRetry: () {
                     setState(() {
-                      _loadingRefs = true;
-                      _refsError = null;
+                      _loading = true;
+                      _loadError = null;
                     });
-                    _loadRefs(supplier);
+                    _loadEverything();
                   },
                 )
               : AbsorbPointer(
@@ -330,8 +412,8 @@ class _SupplierOnboardingScreenState
                           const SizedBox(height: 12),
                           Text(
                             firstTime
-                                ? 'Finish setting up your business'
-                                : 'Edit your business details',
+                                ? 'Join as a water supplier'
+                                : 'Edit your business',
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                                 fontSize: 22, fontWeight: FontWeight.bold),
@@ -339,15 +421,53 @@ class _SupplierOnboardingScreenState
                           const SizedBox(height: 4),
                           Text(
                             firstTime
-                                ? 'Add your logo, branches, and prices so customers can find and book you.'
-                                : 'Update your logo, branches, areas, or prices. Changes go live immediately.',
+                                ? 'Register your bowser or tanker and start receiving orders.'
+                                : 'Update your details, logo, branches, areas and prices.',
                             textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.grey),
                           ),
                           const SizedBox(height: 24),
-                          _label('Business'),
+
+                          // --- Your details ---
+                          _section('Your details'),
+                          TextField(
+                            controller: _name,
+                            readOnly: true,
+                            textCapitalization: TextCapitalization.words,
+                            decoration: const InputDecoration(
+                              labelText: 'Your full name',
+                              prefixIcon: Icon(Icons.person),
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _phone,
+                            readOnly: true,
+                            keyboardType: TextInputType.phone,
+                            decoration: const InputDecoration(
+                              labelText: 'Phone number',
+                              prefixIcon: Icon(Icons.phone),
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _idNumber,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'National ID / Passport number',
+                              prefixIcon: Icon(Icons.badge),
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+
+                          // --- Business ---
+                          _section('Business'),
                           _LogoPicker(
-                            logoPath: _logoPath,
+                            localPath: _logoPath,
+                            remoteUrl: _remoteLogoUrl,
                             onTap: _showLogoSheet,
                           ),
                           const SizedBox(height: 12),
@@ -356,17 +476,7 @@ class _SupplierOnboardingScreenState
                             textCapitalization: TextCapitalization.words,
                             decoration: const InputDecoration(
                               labelText: 'Business / company name',
-                              hintText: 'e.g. Juma Water Bowsers',
                               prefixIcon: Icon(Icons.business),
-                              border: OutlineInputBorder(),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: _idNumber,
-                            decoration: const InputDecoration(
-                              labelText: 'ID / Business reg no',
-                              prefixIcon: Icon(Icons.badge),
                               border: OutlineInputBorder(),
                             ),
                           ),
@@ -381,7 +491,6 @@ class _SupplierOnboardingScreenState
                               border: OutlineInputBorder(),
                             ),
                           ),
-                          const SizedBox(height: 4),
                           TextField(
                             controller: _bio,
                             maxLines: 3,
@@ -394,7 +503,9 @@ class _SupplierOnboardingScreenState
                             ),
                           ),
                           const SizedBox(height: 20),
-                          _label('Branches / service locations'),
+
+                          // --- Branches ---
+                          _section('Branches / service locations'),
                           _BranchesList(
                             branches: _branches,
                             onAdd: _addBranch,
@@ -402,7 +513,9 @@ class _SupplierOnboardingScreenState
                             onRemove: _removeBranch,
                           ),
                           const SizedBox(height: 20),
-                          _label('Areas you serve'),
+
+                          // --- Areas ---
+                          _section('Areas you serve'),
                           _AreasPicker(
                             areas: _remoteAreas,
                             selected: _selectedAreas,
@@ -415,15 +528,18 @@ class _SupplierOnboardingScreenState
                             }),
                           ),
                           const SizedBox(height: 20),
-                          _label('Capacities & prices'),
+
+                          // --- Capacities & prices ---
+                          _section('Capacities & prices'),
                           _CapacitiesEditor(
                             capacities: _remoteCapacities,
                             controllers: _prices,
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 24),
+
                           FilledButton.icon(
                             style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(54),
+                              minimumSize: const Size.fromHeight(50),
                               backgroundColor: _brandGreen,
                             ),
                             icon: _busy
@@ -436,10 +552,10 @@ class _SupplierOnboardingScreenState
                                     ),
                                   )
                                 : Icon(firstTime
-                                    ? Icons.rocket_launch
+                                    ? Icons.check
                                     : Icons.save),
                             label: Text(firstTime
-                                ? (_busy ? 'Activating…' : 'Activate my account')
+                                ? (_busy ? 'Activating…' : 'Create supplier account')
                                 : (_busy ? 'Saving…' : 'Save profile')),
                             onPressed:
                                 _busy ? null : () => _submit(firstTime: firstTime),
@@ -461,7 +577,7 @@ class _SupplierOnboardingScreenState
     );
   }
 
-  Widget _label(String title) => Padding(
+  Widget _section(String title) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Text(
           title,
@@ -687,16 +803,21 @@ class _BranchesList extends StatelessWidget {
 }
 
 class _LogoPicker extends StatelessWidget {
-  const _LogoPicker({required this.logoPath, required this.onTap});
+  const _LogoPicker({
+    required this.localPath,
+    required this.remoteUrl,
+    required this.onTap,
+  });
 
-  final String? logoPath;
+  final String? localPath;
+  final String? remoteUrl;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final hasLogo = logoPath != null && logoPath!.isNotEmpty;
-    final isRemote = hasLogo &&
-        (logoPath!.startsWith('http://') || logoPath!.startsWith('https://'));
+    final hasLogo =
+        (localPath != null && localPath!.isNotEmpty) ||
+            (remoteUrl != null && remoteUrl!.isNotEmpty);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -717,12 +838,19 @@ class _LogoPicker extends StatelessWidget {
                 border: Border.all(color: _brandGreen, width: 1.5),
               ),
               clipBehavior: Clip.antiAlias,
-              child: !hasLogo
-                  ? const Icon(Icons.add_a_photo,
-                      color: _brandGreen, size: 28)
-                  : isRemote
-                      ? Image.network(logoPath!, fit: BoxFit.cover)
-                      : Image.file(File(logoPath!), fit: BoxFit.cover),
+              child: localPath != null && localPath!.isNotEmpty
+                  ? Image.file(File(localPath!), fit: BoxFit.cover)
+                  : (remoteUrl != null && remoteUrl!.isNotEmpty)
+                      ? Image.network(
+                          remoteUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Icon(
+                              Icons.add_a_photo,
+                              color: _brandGreen,
+                              size: 28),
+                        )
+                      : const Icon(Icons.add_a_photo,
+                          color: _brandGreen, size: 28),
             ),
             const SizedBox(width: 14),
             Expanded(

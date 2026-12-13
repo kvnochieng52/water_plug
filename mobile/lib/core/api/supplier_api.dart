@@ -12,6 +12,15 @@ class SupplierApi {
 
   Uri _u(String path) => Uri.parse('${Env.apiBaseUrl}$path');
 
+  /// Scheme+host origin without the `/api` suffix — used to build absolute
+  /// URLs for `/storage/...` files returned by Laravel.
+  String get storageBaseUrl {
+    final api = Env.apiBaseUrl;
+    return api.endsWith('/api')
+        ? api.substring(0, api.length - 4)
+        : api;
+  }
+
   /// POST /api/supplier/onboarding — save a partial profile update.
   /// Any null/omitted field is left untouched on the server side.
   /// When [logoPath] or [branches] are provided the request is sent as
