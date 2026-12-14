@@ -21,11 +21,13 @@ class RegisterSupplierScreen extends ConsumerStatefulWidget {
 class _RegisterSupplierScreenState
     extends ConsumerState<RegisterSupplierScreen> {
   final _name = TextEditingController();
+  final _email = TextEditingController();
   final _phone = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   final _businessName = TextEditingController();
   final _idNumber = TextEditingController();
+  static final _emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
   final _picker = ImagePicker();
   final _authApi = AuthApi();
   bool _obscure = true;
@@ -115,6 +117,7 @@ class _RegisterSupplierScreenState
   @override
   void dispose() {
     _name.dispose();
+    _email.dispose();
     _phone.dispose();
     _password.dispose();
     _confirm.dispose();
@@ -127,14 +130,19 @@ class _RegisterSupplierScreenState
     if (_submitting) return;
     setState(() => _error = null);
     final name = _name.text.trim();
+    final email = _email.text.trim();
     final phone = _phone.text.trim();
     final pwd = _password.text;
     final confirm = _confirm.text;
     final business = _businessName.text.trim();
     final idNo = _idNumber.text.trim();
 
-    if (name.isEmpty || phone.isEmpty || pwd.isEmpty || business.isEmpty || idNo.isEmpty) {
+    if (name.isEmpty || email.isEmpty || phone.isEmpty || pwd.isEmpty || business.isEmpty || idNo.isEmpty) {
       setState(() => _error = 'Fill all required fields.');
+      return;
+    }
+    if (!_emailRegex.hasMatch(email)) {
+      setState(() => _error = 'Enter a valid email address.');
       return;
     }
     if (pwd.length < 6) {
@@ -156,6 +164,7 @@ class _RegisterSupplierScreenState
       // 1) Persist everything to the backend (user, supplier, branches, logo).
       final result = await _authApi.registerSupplier(
         name: name,
+        email: email,
         phone: phone,
         password: pwd,
         businessName: business,
@@ -233,6 +242,18 @@ class _RegisterSupplierScreenState
                 decoration: const InputDecoration(
                   labelText: 'Your full name',
                   prefixIcon: Icon(Icons.person),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+                decoration: const InputDecoration(
+                  labelText: 'Email address',
+                  hintText: 'you@business.com',
+                  prefixIcon: Icon(Icons.email),
                   border: OutlineInputBorder(),
                 ),
               ),

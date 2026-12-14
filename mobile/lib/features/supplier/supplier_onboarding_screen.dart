@@ -31,11 +31,14 @@ class _SupplierOnboardingScreenState
   final _picker = ImagePicker();
 
   final _name = TextEditingController();
+  final _email = TextEditingController();
   final _phone = TextEditingController();
   final _business = TextEditingController();
   final _idNumber = TextEditingController();
   final _tagline = TextEditingController();
   final _bio = TextEditingController();
+  final _authApi = AuthApi();
+  static final _emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
   bool _loading = true;
   String? _loadError;
@@ -59,6 +62,7 @@ class _SupplierOnboardingScreenState
 
     _name.text = user?.name ?? '';
     _phone.text = user?.phone ?? '';
+    _email.text = user?.email ?? '';
 
     try {
       Map<String, dynamic>? profile;
@@ -127,6 +131,7 @@ class _SupplierOnboardingScreenState
   @override
   void dispose() {
     _name.dispose();
+    _email.dispose();
     _phone.dispose();
     _business.dispose();
     _idNumber.dispose();
@@ -218,6 +223,10 @@ class _SupplierOnboardingScreenState
   }
 
   String? _validate() {
+    if (_name.text.trim().isEmpty) return 'Your name is required';
+    final email = _email.text.trim();
+    if (email.isEmpty) return 'Email address is required';
+    if (!_emailRegex.hasMatch(email)) return 'Enter a valid email address';
     if (_business.text.trim().isEmpty) return 'Business name is required';
     if (_idNumber.text.trim().isEmpty) return 'ID / business reg no is required';
     if (_branches.isEmpty) return 'Pin at least one branch on the map';
@@ -270,6 +279,17 @@ class _SupplierOnboardingScreenState
         logoPath: newLogo,
       );
 
+      await _authApi.updateMe(
+        token: token,
+        name: _name.text.trim(),
+        email: _email.text.trim(),
+      );
+      final user = store.currentUser;
+      if (user != null) {
+        user.name = _name.text.trim();
+        user.email = _email.text.trim();
+      }
+
       store.updateSupplierProfile(
         businessName: _business.text.trim(),
         idNumber: _idNumber.text.trim(),
@@ -316,8 +336,27 @@ class _SupplierOnboardingScreenState
         title: Text(firstTime ? 'Register as supplier' : 'Edit profile'),
         backgroundColor: _brandGreen,
         foregroundColor: Colors.white,
-        automaticallyImplyLeading: !firstTime,
+        automaticallyImplyLeading: false,
+        leading: firstTime
+            ? null
+            : IconButton(
+                tooltip: 'Back',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () {
+                  if (Navigator.of(context).canPop()) {
+                    Navigator.of(context).pop();
+                  } else {
+                    context.go('/supplier');
+                  }
+                },
+              ),
         actions: [
+          if (!firstTime)
+            IconButton(
+              tooltip: 'Dashboard',
+              icon: const Icon(Icons.dashboard),
+              onPressed: () => context.go('/supplier'),
+            ),
           if (firstTime)
             IconButton(
               tooltip: 'Sign out',
@@ -375,11 +414,22 @@ class _SupplierOnboardingScreenState
                           _section('Your details'),
                           TextField(
                             controller: _name,
-                            readOnly: true,
                             textCapitalization: TextCapitalization.words,
                             decoration: const InputDecoration(
                               labelText: 'Your full name',
                               prefixIcon: Icon(Icons.person),
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _email,
+                            keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.email],
+                            decoration: const InputDecoration(
+                              labelText: 'Email address',
+                              hintText: 'you@example.com',
+                              prefixIcon: Icon(Icons.email),
                               border: OutlineInputBorder(),
                             ),
                           ),

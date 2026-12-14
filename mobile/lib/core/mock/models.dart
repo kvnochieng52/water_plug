@@ -18,12 +18,14 @@ class MockUser {
     required this.phone,
     required this.name,
     required this.role,
+    this.email,
     this.password,
   });
   final int id;
   final String phone;
   String name;
   String role;
+  String? email;
   String? password;
 }
 

@@ -221,8 +221,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FC),
       bottomNavigationBar: const ConsumerBottomNav(current: ConsumerTab.home),
-      body: CustomScrollView(
-        slivers: [
+      body: RefreshIndicator(
+        color: const Color(0xFF1976D2),
+        onRefresh: () async {
+          setState(() {
+            _loadingRecent = true;
+            _loadingProducts = true;
+          });
+          await Future.wait([_loadRecent(), _loadProducts()]);
+        },
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
           SliverToBoxAdapter(
             child: _HeroWithSearch(
               user: user,
@@ -300,6 +310,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
+        ),
       ),
     );
   }
@@ -1398,10 +1409,14 @@ class _ProductPhoto extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = product.photoUrl;
     if (url != null && url.isNotEmpty) {
-      return Image.network(
-        url,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _placeholder(),
+      return Container(
+        color: Colors.blue.shade50,
+        padding: const EdgeInsets.all(6),
+        child: Image.network(
+          url,
+          fit: BoxFit.contain,
+          errorBuilder: (_, _, _) => _placeholder(),
+        ),
       );
     }
     return _placeholder();

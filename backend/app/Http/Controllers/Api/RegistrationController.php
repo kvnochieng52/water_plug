@@ -22,6 +22,7 @@ class RegistrationController extends Controller
     {
         $data = $request->validate([
             'name'     => ['required', 'string', 'max:120'],
+            'email'    => ['required', 'email', 'max:160', Rule::unique('users', 'email')],
             'phone'    => ['required', 'regex:/^\+?\d{9,15}$/'],
             'password' => ['required', 'string', 'min:6', 'max:120'],
         ]);
@@ -36,6 +37,7 @@ class RegistrationController extends Controller
         [$user, $token] = DB::transaction(function () use ($data, $phone) {
             $user = User::create([
                 'name'              => $data['name'],
+                'email'             => $data['email'],
                 'phone'             => $phone,
                 'role'              => 'consumer',
                 'password'          => Hash::make($data['password']),
@@ -61,6 +63,7 @@ class RegistrationController extends Controller
     {
         $data = $request->validate([
             'name'          => ['required', 'string', 'max:120'],
+            'email'         => ['required', 'email', 'max:160', Rule::unique('users', 'email')],
             'phone'         => ['required', 'regex:/^\+?\d{9,15}$/'],
             'password'      => ['required', 'string', 'min:6', 'max:120'],
             'business_name' => ['required', 'string', 'max:120'],
@@ -100,6 +103,7 @@ class RegistrationController extends Controller
         [$user, $supplier, $token] = DB::transaction(function () use ($data, $phone, $branches, $logoPath) {
             $user = User::create([
                 'name'              => $data['name'],
+                'email'             => $data['email'],
                 'phone'             => $phone,
                 'role'              => 'supplier',
                 'password'          => Hash::make($data['password']),

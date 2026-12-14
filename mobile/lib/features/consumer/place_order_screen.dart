@@ -80,6 +80,7 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
         try {
           final reg = await _authApi.registerConsumer(
             name: user.name,
+            email: user.email ?? '${user.phone}@example.com',
             phone: user.phone,
             password: user.password!,
           );

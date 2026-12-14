@@ -16,6 +16,7 @@ class RegisterConsumerScreen extends ConsumerStatefulWidget {
 class _RegisterConsumerScreenState
     extends ConsumerState<RegisterConsumerScreen> {
   final _name = TextEditingController();
+  final _email = TextEditingController();
   final _phone = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
@@ -24,9 +25,12 @@ class _RegisterConsumerScreenState
   bool _submitting = false;
   String? _error;
 
+  static final _emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
   @override
   void dispose() {
     _name.dispose();
+    _email.dispose();
     _phone.dispose();
     _password.dispose();
     _confirm.dispose();
@@ -37,12 +41,17 @@ class _RegisterConsumerScreenState
     if (_submitting) return;
     setState(() => _error = null);
     final name = _name.text.trim();
+    final email = _email.text.trim();
     final phone = _phone.text.trim();
     final pwd = _password.text;
     final confirm = _confirm.text;
 
-    if (name.isEmpty || phone.isEmpty || pwd.isEmpty) {
+    if (name.isEmpty || email.isEmpty || phone.isEmpty || pwd.isEmpty) {
       setState(() => _error = 'All fields are required.');
+      return;
+    }
+    if (!_emailRegex.hasMatch(email)) {
+      setState(() => _error = 'Enter a valid email address.');
       return;
     }
     if (pwd.length < 6) {
@@ -60,6 +69,7 @@ class _RegisterConsumerScreenState
       // 1) Backend first — this gives us a Sanctum token for later API calls.
       final result = await _authApi.registerConsumer(
         name: name,
+        email: email,
         phone: phone,
         password: pwd,
       );
@@ -116,6 +126,18 @@ class _RegisterConsumerScreenState
                 decoration: const InputDecoration(
                   labelText: 'Full name',
                   prefixIcon: Icon(Icons.person),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+                decoration: const InputDecoration(
+                  labelText: 'Email address',
+                  hintText: 'you@example.com',
+                  prefixIcon: Icon(Icons.email),
                   border: OutlineInputBorder(),
                 ),
               ),

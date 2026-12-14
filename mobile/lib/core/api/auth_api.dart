@@ -44,6 +44,7 @@ class AuthApi {
 
   Future<AuthResult> registerSupplier({
     required String name,
+    required String email,
     required String phone,
     required String password,
     required String businessName,
@@ -54,6 +55,7 @@ class AuthApi {
     final req = http.MultipartRequest('POST', _u('/auth/register-supplier'))
       ..headers['Accept'] = 'application/json'
       ..fields['name'] = name
+      ..fields['email'] = email
       ..fields['phone'] = phone
       ..fields['password'] = password
       ..fields['business_name'] = businessName
@@ -80,6 +82,7 @@ class AuthApi {
 
   Future<AuthResult> registerConsumer({
     required String name,
+    required String email,
     required String phone,
     required String password,
   }) async {
@@ -89,9 +92,44 @@ class AuthApi {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
       },
-      body: jsonEncode({'name': name, 'phone': phone, 'password': password}),
+      body: jsonEncode({
+        'name': name,
+        'email': email,
+        'phone': phone,
+        'password': password,
+      }),
     );
     return _parseAuthResponse(res, idKey: 'user');
+  }
+
+  /// PATCH /api/me — update the signed-in user's name and/or email.
+  /// Returns the updated user row as a Map (shape: {id, name, email, phone...}).
+  Future<Map<String, dynamic>> updateMe({
+    required String token,
+    String? name,
+    String? email,
+  }) async {
+    final payload = <String, dynamic>{};
+    if (name != null) payload['name'] = name;
+    if (email != null) payload['email'] = email;
+    final res = await _client.patch(
+      _u('/me'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode(payload),
+    );
+    final body = res.body.isEmpty ? <String, dynamic>{} : jsonDecode(res.body);
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      final map = body is Map<String, dynamic> ? body : const <String, dynamic>{};
+      final message = (map['message'] as String?) ??
+          _firstValidationError(map) ??
+          'Failed to update profile (HTTP ${res.statusCode}).';
+      throw AuthApiException(message, res.statusCode);
+    }
+    return (body as Map<String, dynamic>)['user'] as Map<String, dynamic>;
   }
 
   Future<AuthResult> login({

@@ -543,8 +543,15 @@ class _Photo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (url != null && url!.isNotEmpty) {
-      return Image.network(url!, fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _placeholder());
+      return Container(
+        color: Colors.blue.shade50,
+        padding: const EdgeInsets.all(6),
+        child: Image.network(
+          url!,
+          fit: BoxFit.contain,
+          errorBuilder: (_, _, _) => _placeholder(),
+        ),
+      );
     }
     return _placeholder();
   }

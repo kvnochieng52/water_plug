@@ -56,6 +56,7 @@ class _ConsumerDashboardScreenState
         try {
           final reg = await _authApi.registerConsumer(
             name: user.name,
+            email: user.email ?? '${user.phone}@example.com',
             phone: user.phone,
             password: user.password!,
           );
@@ -240,7 +241,13 @@ class _ConsumerDashboardScreenState
                       _row(
                         icon: Icons.person,
                         title: user?.name ?? '—',
-                        subtitle: user?.phone ?? '',
+                        subtitle: [
+                          if ((user?.email ?? '').isNotEmpty) user!.email,
+                          if ((user?.phone ?? '').isNotEmpty) user!.phone,
+                        ].whereType<String>().join(' · '),
+                        trailing: const Icon(Icons.edit,
+                            size: 18, color: Color(0xFF00A651)),
+                        onTap: () => context.push('/consumer/profile'),
                       ),
                       _divider(),
                       _row(
