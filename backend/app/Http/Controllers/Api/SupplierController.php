@@ -18,10 +18,13 @@ class SupplierController extends Controller
     {
         $limit = (int) $request->query('limit', 20);
         $limit = max(1, min($limit, 100));
+        $minRating = $request->query('min_rating');
 
         $suppliers = Supplier::query()
             ->with(['user:id,name,phone', 'branches', 'capacities', 'areas'])
             ->where('status', Supplier::STATUS_APPROVED)
+            ->when($minRating !== null,
+                fn ($q) => $q->where('rating_avg', '>=', (float) $minRating))
             ->latest('created_at')
             ->limit($limit)
             ->get();

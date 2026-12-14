@@ -357,8 +357,10 @@ class OrderController extends Controller
     public function review(Request $request, Order $order): JsonResponse
     {
         $data = $request->validate([
-            'stars'   => ['required', 'integer', 'between:1,5'],
-            'comment' => ['nullable', 'string', 'max:500'],
+            'stars'    => ['required', 'integer', 'between:1,5'],
+            'comment'  => ['nullable', 'string', 'max:500'],
+            'photos'   => ['sometimes', 'array', 'max:3'],
+            'photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
         $consumer = $request->user()->consumer;
@@ -366,7 +368,7 @@ class OrderController extends Controller
         abort_unless($order->status === Order::STATUS_COMPLETED, 409, 'Can only review completed orders');
         abort_if($order->review()->exists(), 409, 'Order already reviewed');
 
-        $review = DB::transaction(function () use ($order, $consumer, $data) {
+        $review = DB::transaction(function () use ($order, $consumer, $data, $request) {
             $review = Review::create([
                 'order_id'    => $order->id,
                 'consumer_id' => $consumer->id,
@@ -374,6 +376,15 @@ class OrderController extends Controller
                 'stars'       => $data['stars'],
                 'comment'     => $data['comment'] ?? null,
             ]);
+
+            // Optional photos up to 3.
+            foreach ((array) $request->file('photos') as $file) {
+                $path = $file->store('review_photos', 'public');
+                \App\Models\ReviewPhoto::create([
+                    'review_id' => $review->id,
+                    'path'      => $path,
+                ]);
+            }
 
             $agg = Review::where('supplier_id', $order->supplier_id)
                 ->selectRaw('AVG(stars) as avg, COUNT(*) as count')
@@ -384,7 +395,7 @@ class OrderController extends Controller
                 'rating_count' => (int) $agg->count,
             ]);
 
-            return $review;
+            return $review->load('photos');
         });
 
         return response()->json(['review' => $review], 201);

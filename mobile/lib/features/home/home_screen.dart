@@ -51,6 +51,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   ];
   double? _searchLitres;
 
+  // Star-filter for the "New suppliers near you" rail.
+  double? _minRating;
+
   Future<void> _showLitresSheet() async {
     final controller = TextEditingController();
     final chosen = await showModalBottomSheet<double?>(
@@ -227,7 +230,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _loadRecent() async {
     try {
-      final list = await _directoryApi.fetchRecentSuppliers(limit: 20);
+      final list = await _directoryApi.fetchRecentSuppliers(
+        limit: 20,
+        minRating: _minRating,
+      );
       if (!mounted) return;
       setState(() {
         _recent = list;
@@ -362,6 +368,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           // --- Recently registered suppliers (secondary rail) ---
           const SliverToBoxAdapter(
             child: _SectionTitle('New suppliers near you'),
+          ),
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 44,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                children: [
+                  for (final r in const [null, 3.0, 4.0, 4.5])
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                      child: ChoiceChip(
+                        avatar: r == null
+                            ? null
+                            : const Icon(Icons.star,
+                                size: 14, color: Colors.amber),
+                        label: Text(r == null ? 'All' : '${r.toStringAsFixed(r == r.truncateToDouble() ? 0 : 1)}+'),
+                        selected: _minRating == r,
+                        onSelected: (_) {
+                          setState(() {
+                            _minRating = r;
+                            _loadingRecent = true;
+                          });
+                          _loadRecent();
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
           SliverToBoxAdapter(
             child: _RecentSuppliersRail(

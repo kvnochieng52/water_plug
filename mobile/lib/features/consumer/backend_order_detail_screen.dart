@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/auth_api.dart';
@@ -207,7 +210,7 @@ class _BackendOrderDetailScreenState
                   data: _data!,
                   onAcknowledge: _acknowledge,
                   onCancel: _cancel,
-                  onSubmitReview: (stars, comment) async {
+                  onSubmitReview: (stars, comment, photos) async {
                     final token = ref.read(mockStoreProvider).authToken;
                     if (token == null) return;
                     try {
@@ -216,6 +219,7 @@ class _BackendOrderDetailScreenState
                         orderId: widget.orderId,
                         stars: stars,
                         comment: comment,
+                        photoPaths: photos,
                       );
                       if (!mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -249,7 +253,8 @@ class _Content extends StatelessWidget {
   final RemoteOrderDetail data;
   final VoidCallback onAcknowledge;
   final VoidCallback onCancel;
-  final void Function(int stars, String? comment) onSubmitReview;
+  final void Function(int stars, String? comment, List<String> photos)
+      onSubmitReview;
 
   @override
   Widget build(BuildContext context) {
@@ -849,7 +854,8 @@ class _CancelCard extends StatelessWidget {
 
 class _ReviewForm extends StatefulWidget {
   const _ReviewForm({required this.onSubmit});
-  final void Function(int stars, String? comment) onSubmit;
+  final void Function(int stars, String? comment, List<String> photoPaths)
+      onSubmit;
 
   @override
   State<_ReviewForm> createState() => _ReviewFormState();
@@ -858,11 +864,27 @@ class _ReviewForm extends StatefulWidget {
 class _ReviewFormState extends State<_ReviewForm> {
   int _stars = 5;
   final _comment = TextEditingController();
+  final _picker = ImagePicker();
+  final List<String> _photos = [];
 
   @override
   void dispose() {
     _comment.dispose();
     super.dispose();
+  }
+
+  Future<void> _pick() async {
+    if (_photos.length >= 3) return;
+    try {
+      final file = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (file == null || !mounted) return;
+      setState(() => _photos.add(file.path));
+    } catch (_) {}
   }
 
   @override
@@ -900,11 +922,59 @@ class _ReviewFormState extends State<_ReviewForm> {
               ),
               maxLines: 2,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                for (var i = 0; i < _photos.length; i++) ...[
+                  Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.file(
+                          File(_photos[i]),
+                          width: 64, height: 64, fit: BoxFit.cover,
+                        ),
+                      ),
+                      Positioned(
+                        top: 0, right: 0,
+                        child: InkWell(
+                          onTap: () => setState(() => _photos.removeAt(i)),
+                          child: Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: const BoxDecoration(
+                              color: Colors.black54,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.close,
+                                color: Colors.white, size: 12),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                if (_photos.length < 3)
+                  InkWell(
+                    onTap: _pick,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      width: 64, height: 64,
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey.shade400),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(Icons.add_a_photo, color: Colors.grey),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
             FilledButton(
               onPressed: () => widget.onSubmit(
                 _stars,
                 _comment.text.trim().isEmpty ? null : _comment.text.trim(),
+                List<String>.from(_photos),
               ),
               child: const Text('Submit review'),
             ),

@@ -134,6 +134,7 @@ class RemoteProduct {
   final bool supplierAvailable;
   final String? supplierAddress;
 
+  // --- rating helpers for the upcoming star filter on home ---
   factory RemoteProduct.fromJson(Map<String, dynamic> m) {
     final s = (m['supplier'] as Map).cast<String, dynamic>();
     return RemoteProduct(
@@ -265,8 +266,14 @@ class DirectoryApi {
 
   final http.Client _client;
 
-  Future<List<RemoteSupplier>> fetchRecentSuppliers({int limit = 20}) async {
-    final uri = Uri.parse('${Env.apiBaseUrl}/suppliers?limit=$limit');
+  Future<List<RemoteSupplier>> fetchRecentSuppliers({
+    int limit = 20,
+    double? minRating,
+  }) async {
+    final params = <String, String>{'limit': '$limit'};
+    if (minRating != null) params['min_rating'] = '$minRating';
+    final uri =
+        Uri.parse('${Env.apiBaseUrl}/suppliers').replace(queryParameters: params);
     final res = await _client.get(uri);
     if (res.statusCode != 200) {
       throw AuthApiException(

@@ -262,15 +262,32 @@ class OrdersApi {
     required int orderId,
     required int stars,
     String? comment,
+    List<String>? photoPaths,
   }) async {
-    final res = await _client.post(
-      _u('/orders/$orderId/review'),
-      headers: _headers(token),
-      body: jsonEncode({
-        'stars': stars,
-        if (comment != null && comment.isNotEmpty) 'comment': comment,
-      }),
-    );
+    if (photoPaths == null || photoPaths.isEmpty) {
+      final res = await _client.post(
+        _u('/orders/$orderId/review'),
+        headers: _headers(token),
+        body: jsonEncode({
+          'stars': stars,
+          if (comment != null && comment.isNotEmpty) 'comment': comment,
+        }),
+      );
+      _throwIfError(res);
+      return;
+    }
+    final req = http.MultipartRequest('POST', _u('/orders/$orderId/review'))
+      ..headers['Accept'] = 'application/json'
+      ..headers['Authorization'] = 'Bearer $token'
+      ..fields['stars'] = '$stars';
+    if (comment != null && comment.isNotEmpty) req.fields['comment'] = comment;
+    for (var i = 0; i < photoPaths.length && i < 3; i++) {
+      req.files.add(await http.MultipartFile.fromPath(
+        'photos[$i]', photoPaths[i],
+      ));
+    }
+    final streamed = await req.send();
+    final res = await http.Response.fromStream(streamed);
     _throwIfError(res);
   }
 
