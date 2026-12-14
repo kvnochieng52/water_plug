@@ -6,6 +6,8 @@ import '../../core/api/auth_api.dart';
 import '../../core/api/directory_api.dart';
 import '../../core/api/orders_api.dart';
 import '../../core/mock/mock_store.dart';
+import '../../core/mock/models.dart';
+import '../auth/location_picker_screen.dart';
 
 
 /// Places an order against the backend. Called from search results after the
@@ -56,6 +58,11 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
   late final TextEditingController _contactPhone;
   final _notes = TextEditingController();
 
+  // Delivery pin — kept mutable so the map picker can update them after
+  // the screen loads. Seeded from the query-string / initial args.
+  double? _lat;
+  double? _lng;
+
   bool _submitting = false;
   String? _error;
 
@@ -103,6 +110,34 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
     _address = TextEditingController(text: widget.initialAddress ?? '');
     _contactName = TextEditingController(text: user?.name ?? '');
     _contactPhone = TextEditingController(text: user?.phone ?? '');
+    _lat = widget.initialLat;
+    _lng = widget.initialLng;
+  }
+
+  Future<void> _pickOnMap() async {
+    // Reuse the branch picker (map + Google Places autocomplete) and keep
+    // only the fields we care about — address, lat, lng.
+    final result = await Navigator.of(context).push<SupplierBranch>(
+      MaterialPageRoute(
+        builder: (_) => LocationPickerScreen(
+          initial: _lat != null && _lng != null
+              ? SupplierBranch(
+                  label: 'Delivery',
+                  address: _address.text,
+                  lat: _lat!,
+                  lng: _lng!,
+                )
+              : null,
+        ),
+      ),
+    );
+    if (result != null) {
+      setState(() {
+        _address.text = result.address;
+        _lat = result.lat;
+        _lng = result.lng;
+      });
+    }
   }
 
   @override
@@ -148,8 +183,8 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
         capacityId: widget.capacityId,
         quantity: widget.quantity,
         deliveryAddress: address,
-        deliveryLat: widget.initialLat,
-        deliveryLng: widget.initialLng,
+        deliveryLat: _lat,
+        deliveryLng: _lng,
         deliveryContactName: _contactName.text.trim().isEmpty ? null : _contactName.text.trim(),
         deliveryContactPhone: _contactPhone.text.trim().isEmpty ? null : _contactPhone.text.trim(),
         notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
@@ -238,7 +273,20 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
                     border: OutlineInputBorder(),
                   ),
                 ),
-                if (widget.initialLat != null && widget.initialLng != null)
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                    foregroundColor: const Color(0xFF00A651),
+                    side: const BorderSide(color: Color(0xFF00A651)),
+                  ),
+                  icon: const Icon(Icons.map),
+                  label: Text(_lat != null && _lng != null
+                      ? 'Change pinned location on map'
+                      : 'Pick delivery location on map'),
+                  onPressed: _submitting ? null : _pickOnMap,
+                ),
+                if (_lat != null && _lng != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6, left: 4),
                     child: Row(
@@ -247,7 +295,7 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
                             size: 14, color: Colors.grey),
                         const SizedBox(width: 4),
                         Text(
-                          'Pinned at ${widget.initialLat!.toStringAsFixed(5)}, ${widget.initialLng!.toStringAsFixed(5)}',
+                          'Pinned at ${_lat!.toStringAsFixed(5)}, ${_lng!.toStringAsFixed(5)}',
                           style: const TextStyle(fontSize: 11, color: Colors.grey),
                         ),
                       ],
