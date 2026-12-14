@@ -1,10 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/auth_api.dart';
 import '../../core/api/orders_api.dart';
 import '../../core/api/supplier_orders_api.dart';
 import '../../core/mock/mock_store.dart';
+
+Future<void> _dialPhone(BuildContext context, String phone) async {
+  final uri = Uri(scheme: 'tel', path: phone.replaceAll(' ', ''));
+  if (!await launchUrl(uri)) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open dialer for $phone')),
+      );
+    }
+  }
+}
 
 const _brandGreen = Color(0xFF00A651);
 
@@ -358,6 +370,20 @@ class _OrderCard extends StatelessWidget {
                       style: const TextStyle(fontSize: 13),
                     ),
                   ),
+                  if (order.deliveryContactPhone != null)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: _brandGreen,
+                        minimumSize: const Size(60, 32),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      onPressed: () => _dialPhone(
+                        context,
+                        order.deliveryContactPhone!,
+                      ),
+                      icon: const Icon(Icons.call, size: 16),
+                      label: const Text('Call'),
+                    ),
                 ],
               ),
             ],

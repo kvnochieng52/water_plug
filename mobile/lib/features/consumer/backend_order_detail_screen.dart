@@ -1,10 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/auth_api.dart';
 import '../../core/api/directory_api.dart';
 import '../../core/api/orders_api.dart';
 import '../../core/mock/mock_store.dart';
+
+Future<void> _dialPhone(BuildContext context, String phone) async {
+  final uri = Uri(scheme: 'tel', path: phone.replaceAll(' ', ''));
+  if (!await launchUrl(uri)) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open dialer for $phone')),
+      );
+    }
+  }
+}
 
 /// Backend-driven order detail. Loads the full lifecycle, exposes the
 /// acknowledge / cancel / review actions based on the server's flags.
@@ -597,7 +609,11 @@ class _DetailsCard extends StatelessWidget {
             const SizedBox(height: 10),
             _row('Supplier', order.supplierName),
             if (order.supplierPhone != null)
-              _row('Supplier phone', order.supplierPhone!),
+              _callRow(
+                context,
+                label: 'Supplier phone',
+                phone: order.supplierPhone!,
+              ),
             if (order.capacityLabel != null)
               _row('Product', order.capacityLabel!),
             _row('Quantity', '${order.quantity}'),
@@ -635,6 +651,41 @@ class _DetailsCard extends StatelessWidget {
               child: Text(k, style: const TextStyle(color: Colors.grey, fontSize: 12)),
             ),
             Expanded(child: Text(v, style: valueStyle)),
+          ],
+        ),
+      );
+
+  Widget _callRow(
+    BuildContext context, {
+    required String label,
+    required String phone,
+  }) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 110,
+              child: Text(label,
+                  style: const TextStyle(color: Colors.grey, fontSize: 12)),
+            ),
+            Expanded(
+              child: Text(
+                phone,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF00A651),
+                minimumSize: const Size(60, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              onPressed: () => _dialPhone(context, phone),
+              icon: const Icon(Icons.call, size: 16),
+              label: const Text('Call'),
+            ),
           ],
         ),
       );
