@@ -6,6 +6,7 @@ import '../../core/api/auth_api.dart';
 import '../../core/api/orders_api.dart';
 import '../../core/api/supplier_orders_api.dart';
 import '../../core/mock/mock_store.dart';
+import '../common/order_chat_sheet.dart';
 
 Future<void> _dialPhone(BuildContext context, String phone) async {
   final uri = Uri(scheme: 'tel', path: phone.replaceAll(' ', ''));
@@ -403,7 +404,23 @@ class _OrderCard extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 10),
-            _actions(context),
+            Row(
+              children: [
+                Expanded(child: _actions(context)),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF1976D2),
+                    side: const BorderSide(color: Color(0xFF1976D2)),
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                  label: const Text('Chat'),
+                  onPressed: () => openOrderChat(context, order.id),
+                ),
+              ],
+            ),
           ],
         ),
       ),

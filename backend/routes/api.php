@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\Consumer\OrderController as ConsumerOrderController;
 use App\Http\Controllers\Api\FavouriteSupplierController;
 use App\Http\Controllers\Api\MeController;
+use App\Http\Controllers\Api\OrderMessageController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\RegistrationController;
 use App\Http\Controllers\Api\SupplierController;
@@ -43,6 +44,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('favourites',                     [FavouriteSupplierController::class, 'index']);
     Route::get('favourites/ids',                 [FavouriteSupplierController::class, 'ids']);
     Route::post('favourites/{supplier}/toggle',  [FavouriteSupplierController::class, 'toggle']);
+
+    // Order messages — both consumer and supplier can read/write their own
+    // order's thread. Controller enforces side-of-order authorisation.
+    Route::get('orders/{order}/messages',        [OrderMessageController::class, 'index']);
+    Route::post('orders/{order}/messages',       [OrderMessageController::class, 'store']);
+    Route::get('orders/{order}/messages/unread', [OrderMessageController::class, 'unreadCount']);
 
     // Consumer order flow
     Route::prefix('orders')->group(function () {

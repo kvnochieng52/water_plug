@@ -7,6 +7,7 @@ import '../../core/api/auth_api.dart';
 import '../../core/api/directory_api.dart';
 import '../../core/api/orders_api.dart';
 import '../../core/mock/mock_store.dart';
+import '../common/order_chat_sheet.dart';
 
 Future<void> _dialPhone(BuildContext context, String phone) async {
   final uri = Uri(scheme: 'tel', path: phone.replaceAll(' ', ''));
@@ -187,6 +188,11 @@ class _BackendOrderDetailScreenState
         backgroundColor: const Color(0xFF1976D2),
         foregroundColor: Colors.white,
         actions: [
+          IconButton(
+            tooltip: 'Chat with supplier',
+            icon: const Icon(Icons.chat_bubble_outline),
+            onPressed: () => openOrderChat(context, widget.orderId),
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _loading ? null : _load,
