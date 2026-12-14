@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Api\Supplier;
 
 use App\Http\Controllers\Controller;
+use App\Mail\OrderAcceptedMail;
 use App\Models\Order;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class OrderController extends Controller
 {
@@ -53,7 +56,24 @@ class OrderController extends Controller
             'eta_minutes' => $data['eta_minutes'] ?? $order->eta_minutes,
         ]);
 
-        return response()->json(['order' => $order->fresh()]);
+        $fresh = $order->fresh([
+            'consumer.user:id,name,phone,email',
+            'supplier.user:id,name,phone',
+            'capacity',
+        ]);
+
+        $consumerEmail = $fresh?->consumer?->user?->email;
+        if ($consumerEmail && $fresh) {
+            try {
+                Mail::to($consumerEmail)->send(new OrderAcceptedMail($fresh));
+            } catch (\Throwable $e) {
+                Log::warning('OrderAcceptedMail failed: '.$e->getMessage(), [
+                    'order_id' => $order->id,
+                ]);
+            }
+        }
+
+        return response()->json(['order' => $fresh]);
     }
 
     public function decline(Request $request, Order $order): JsonResponse

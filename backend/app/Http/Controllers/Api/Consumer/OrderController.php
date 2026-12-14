@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Consumer;
 
 use App\Http\Controllers\Controller;
+use App\Mail\OrderReceivedMail;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Review;
@@ -12,6 +13,8 @@ use App\Services\SupplierMatcher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class OrderController extends Controller
 {
@@ -131,8 +134,21 @@ class OrderController extends Controller
             'expires_at'    => now()->addMinutes(self::ORDER_TTL_MINUTES),
         ]);
 
+        $order->load('supplier.user:id,name,phone,email', 'capacity', 'area');
+
+        $supplierEmail = $order->supplier?->user?->email;
+        if ($supplierEmail) {
+            try {
+                Mail::to($supplierEmail)->send(new OrderReceivedMail($order));
+            } catch (\Throwable $e) {
+                Log::warning('OrderReceivedMail failed: '.$e->getMessage(), [
+                    'order_id' => $order->id,
+                ]);
+            }
+        }
+
         return response()->json([
-            'order' => $order->load('supplier.user:id,name,phone', 'capacity', 'area'),
+            'order' => $order,
             'message' => 'Order placed — waiting for supplier to accept. No payment required now; you will acknowledge delivery when the water arrives.',
         ], 201);
     }
