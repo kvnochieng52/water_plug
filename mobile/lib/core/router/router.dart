@@ -18,6 +18,7 @@ import '../../features/consumer/request_water_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/home/supplier_details_screen.dart';
 import '../../features/supplier/products_setup_screen.dart';
+import '../../features/supplier/supplier_earnings_screen.dart';
 import '../../features/supplier/supplier_home_screen.dart';
 import '../../features/supplier/supplier_onboarding_screen.dart';
 import '../../features/supplier/supplier_orders_screen.dart';
@@ -170,6 +171,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       GoRoute(path: '/supplier', builder: (_, _) => const SupplierHomeScreen()),
       GoRoute(path: '/supplier/products', builder: (_, _) => const ProductsSetupScreen()),
+      GoRoute(path: '/supplier/earnings', builder: (_, _) => const SupplierEarningsScreen()),
       GoRoute(path: '/supplier/onboarding', builder: (_, _) => const SupplierOnboardingScreen()),
       GoRoute(path: '/supplier/orders', builder: (_, _) => const SupplierOrdersScreen()),
     ],

@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\RegistrationController;
 use App\Http\Controllers\Api\SupplierController;
 use App\Http\Controllers\Api\Supplier\AvailabilityController;
 use App\Http\Controllers\Api\Supplier\CapacityController;
+use App\Http\Controllers\Api\Supplier\EarningsController;
 use App\Http\Controllers\Api\Supplier\OnboardingController;
 use App\Http\Controllers\Api\Supplier\OrderController as SupplierOrderController;
 use App\Http\Controllers\Api\SupplierNearbyController;
@@ -78,6 +79,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('capacities',           [CapacityController::class, 'index']);
         Route::post('capacities',          [CapacityController::class, 'store']);
         Route::patch('availability',       [AvailabilityController::class, 'update']);
+
+        Route::get('earnings',             [EarningsController::class, 'summary']);
+        Route::get('earnings/export.csv',  [EarningsController::class, 'exportCsv']);
 
         Route::get('orders',               [SupplierOrderController::class, 'index']);
         Route::get('orders/stats',         [SupplierOrderController::class, 'stats']);

@@ -324,6 +324,17 @@ class _SupplierHomeScreenState extends ConsumerState<SupplierHomeScreen> {
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(50),
+                foregroundColor: _brandGreen,
+                side: const BorderSide(color: _brandGreen),
+              ),
+              icon: const Icon(Icons.bar_chart),
+              label: const Text('Earnings'),
+              onPressed: () => context.push('/supplier/earnings'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(50),
               ),
               icon: const Icon(Icons.edit),
               label: const Text('Edit profile'),
