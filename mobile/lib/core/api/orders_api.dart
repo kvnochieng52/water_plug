@@ -31,9 +31,13 @@ class RemoteOrder {
     this.acknowledgedAt,
     this.completedAt,
     this.cancelledAt,
+    this.supplierId,
     required this.supplierName,
     this.supplierPhone,
+    this.capacityId,
     this.capacityLabel,
+    this.deliveryLat,
+    this.deliveryLng,
     this.areaName,
     this.reviewStars,
     this.reviewComment,
@@ -63,9 +67,13 @@ class RemoteOrder {
   final DateTime? completedAt;
   final DateTime? cancelledAt;
 
+  final int? supplierId;
   final String supplierName;
   final String? supplierPhone;
+  final int? capacityId;
   final String? capacityLabel;
+  final double? deliveryLat;
+  final double? deliveryLng;
   final String? areaName;
 
   final int? reviewStars;
@@ -102,11 +110,17 @@ class RemoteOrder {
       acknowledgedAt: parse(m['acknowledged_at']),
       completedAt: parse(m['completed_at']),
       cancelledAt: parse(m['cancelled_at']),
+      supplierId: (supplier?['id'] as num?)?.toInt() ??
+          (m['supplier_id'] as num?)?.toInt(),
       supplierName: supplier?['business_name'] as String? ??
           supplierUser?['name'] as String? ??
           '—',
       supplierPhone: supplierUser?['phone'] as String?,
+      capacityId: (capacity?['id'] as num?)?.toInt() ??
+          (m['capacity_id'] as num?)?.toInt(),
       capacityLabel: capacity?['label'] as String?,
+      deliveryLat: (m['delivery_lat'] as num?)?.toDouble(),
+      deliveryLng: (m['delivery_lng'] as num?)?.toDouble(),
       areaName: area?['name'] as String?,
       reviewStars: (review?['stars'] as num?)?.toInt(),
       reviewComment: review?['comment'] as String?,

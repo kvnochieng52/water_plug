@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/directory_api.dart';
+import '../../core/api/favourites_api.dart';
 import '../../core/mock/models.dart';
 import '../../core/mock/mock_store.dart';
 import '../auth/location_picker_screen.dart';
 import '../consumer/quantity_picker_sheet.dart';
 import '../consumer/search_results_screen.dart';
 import '../consumer/widgets/consumer_bottom_nav.dart';
+import '../consumer/widgets/favourite_heart.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -27,6 +29,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   List<RemoteProduct> _products = const [];
   bool _loadingProducts = true;
   String? _productsError;
+
+  List<RemoteSupplier> _favourites = const [];
+  bool _loadingFavourites = true;
+  final _favouritesApi = FavouritesApi();
 
   // User's chosen delivery location (set via the map picker). Shown as a
   // pill on the hero and later carried into the request flow.
@@ -153,6 +159,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.initState();
     _loadRecent();
     _loadProducts();
+    _loadFavourites();
+  }
+
+  Future<void> _loadFavourites() async {
+    final store = ref.read(mockStoreProvider);
+    final token = store.authToken;
+    if (token == null || store.currentUser?.role != 'consumer') {
+      if (mounted) {
+        setState(() {
+          _favourites = const [];
+          _loadingFavourites = false;
+        });
+      }
+      return;
+    }
+    try {
+      final list = await _favouritesApi.fetch(token: token);
+      if (!mounted) return;
+      setState(() {
+        _favourites = list;
+        _loadingFavourites = false;
+      });
+      // Also warm the id set so hearts elsewhere render correctly.
+      store.setFavouriteSupplierIds(list.map((s) => s.id));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingFavourites = false);
+    }
   }
 
   Future<void> _loadProducts() async {
@@ -228,7 +262,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             _loadingRecent = true;
             _loadingProducts = true;
           });
-          await Future.wait([_loadRecent(), _loadProducts()]);
+          await Future.wait([_loadRecent(), _loadProducts(), _loadFavourites()]);
         },
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -288,6 +322,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               },
             ),
           ),
+
+          // --- Favourites rail (consumers only, when they have any) ---
+          if (!_loadingFavourites && _favourites.isNotEmpty) ...[
+            const SliverToBoxAdapter(
+              child: _SectionTitle('Your favourites'),
+            ),
+            SliverToBoxAdapter(
+              child: _RecentSuppliersRail(
+                loading: false,
+                error: null,
+                items: _favourites,
+                onRetry: _loadFavourites,
+              ),
+            ),
+          ],
 
           // --- Recently registered suppliers (secondary rail) ---
           const SliverToBoxAdapter(
@@ -912,6 +961,7 @@ class _RemoteSupplierCard extends StatelessWidget {
                               const Icon(Icons.circle,
                                   size: 7, color: Color(0xFF00A651)),
                             ],
+                            FavouriteHeart(supplierId: supplier.id, size: 18),
                           ],
                         ),
                         const SizedBox(height: 2),

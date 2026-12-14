@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/auth_api.dart';
@@ -270,10 +271,86 @@ class _Content extends StatelessWidget {
               ],
               if (data.canReview) _ReviewForm(onSubmit: onSubmitReview),
               if (o.reviewStars != null) _ReviewSummary(order: o),
+              if (_canReorder(o.status)) ...[
+                const SizedBox(height: 14),
+                _ReorderCard(order: o),
+              ],
             ],
           ),
         ),
       ],
+    );
+  }
+
+  static const _reorderableStatuses = {
+    'completed',
+    'delivered',
+    'declined',
+    'cancelled',
+    'expired',
+  };
+
+  static bool _canReorder(String status) =>
+      _reorderableStatuses.contains(status);
+}
+
+class _ReorderCard extends StatelessWidget {
+  const _ReorderCard({required this.order});
+  final RemoteOrder order;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      elevation: 1,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: const [
+                Icon(Icons.replay, color: Color(0xFF00A651)),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Order this again?',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'One tap re-opens the order form with the same supplier, size, quantity, and address.',
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF00A651),
+                minimumSize: const Size.fromHeight(46),
+              ),
+              icon: const Icon(Icons.replay),
+              label: const Text('Reorder'),
+              onPressed: () {
+                final route = reorderRouteFor(order);
+                if (route != null) {
+                  context.push(route);
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                          'This order is missing details needed to reorder.'),
+                    ),
+                  );
+                }
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

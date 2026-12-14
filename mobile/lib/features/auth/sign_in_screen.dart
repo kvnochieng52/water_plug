@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/auth_api.dart';
+import '../../core/api/favourites_api.dart';
 import '../../core/mock/mock_store.dart';
 
 class SignInScreen extends ConsumerStatefulWidget {
@@ -70,6 +71,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       // the first-run products screen.
       if (result.role == 'supplier' && result.remoteSupplierId != null) {
         store.payRegistration();
+      }
+      // Warm the favourites set for consumers so hearts render correctly on
+      // first paint of the home screen. Non-fatal if it fails.
+      if (result.role == 'consumer') {
+        try {
+          final ids = await FavouritesApi().ids(token: result.token);
+          store.setFavouriteSupplierIds(ids);
+        } catch (_) {/* ignore */}
       }
       if (!mounted) return;
       final user = store.currentUser!;

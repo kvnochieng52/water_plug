@@ -106,6 +106,27 @@ class MockStore extends ChangeNotifier {
     notifyListeners();
   }
 
+   /// Favourite supplier ids for the current signed-in consumer. The mobile
+  /// UI reads this to decide whether a heart icon is filled. Loaded from
+  /// the server on sign-in (see FavouritesApi.ids) and toggled optimistically.
+  final Set<int> _favouriteSupplierIds = {};
+  Set<int> get favouriteSupplierIds => Set.unmodifiable(_favouriteSupplierIds);
+  bool isFavourite(int supplierId) => _favouriteSupplierIds.contains(supplierId);
+  void setFavouriteSupplierIds(Iterable<int> ids) {
+    _favouriteSupplierIds
+      ..clear()
+      ..addAll(ids);
+    notifyListeners();
+  }
+  void setFavouriteLocal(int supplierId, bool favourite) {
+    if (favourite) {
+      _favouriteSupplierIds.add(supplierId);
+    } else {
+      _favouriteSupplierIds.remove(supplierId);
+    }
+    notifyListeners();
+  }
+
   /// Last error from a registration/sign-in attempt. UI can surface it.
   String? _lastAuthError;
   String? get lastAuthError => _lastAuthError;

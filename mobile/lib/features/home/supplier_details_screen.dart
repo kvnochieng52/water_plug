@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/mock/mock_store.dart';
+import '../consumer/widgets/favourite_heart.dart';
 import 'widgets/supplier_logo.dart';
 
 class SupplierDetailsScreen extends ConsumerWidget {
@@ -35,6 +36,12 @@ class SupplierDetailsScreen extends ConsumerWidget {
             expandedHeight: 220,
             backgroundColor: color,
             foregroundColor: Colors.white,
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: FavouriteHeart(supplierId: supplier.id, size: 24),
+              ),
+            ],
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
                 decoration: BoxDecoration(

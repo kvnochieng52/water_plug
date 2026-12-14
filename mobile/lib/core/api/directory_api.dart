@@ -177,6 +177,38 @@ String orderRouteFor(
   return '/order?${q.entries.map((e) => '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}').join('&')}';
 }
 
+/// Build a reorder route from a past [RemoteOrder]. Returns null if the
+/// order is missing the supplier / capacity ids we need to re-place it.
+String? reorderRouteFor(dynamic order) {
+  final int? supplierId = order.supplierId as int?;
+  final int? capacityId = order.capacityId as int?;
+  if (supplierId == null || capacityId == null) return null;
+
+  final int quantity =
+      (order.quantity as int?) == null || (order.quantity as int) <= 0
+          ? 1
+          : order.quantity as int;
+  final double totalLitres = (order.litres as double?) ?? 0;
+  final double totalPrice = (order.priceKes as double?) ?? 0;
+  final double unitLitres = totalLitres / quantity;
+  final double unitPrice = totalPrice / quantity;
+
+  final q = <String, String>{
+    'supplier': '$supplierId',
+    'sname': (order.supplierName as String?) ?? 'Supplier',
+    'cap': '$capacityId',
+    'clabel': (order.capacityLabel as String?) ?? '${unitLitres}L',
+    'litres': '$unitLitres',
+    'price': '$unitPrice',
+    'qty': '$quantity',
+    if ((order.deliveryAddress as String?)?.isNotEmpty ?? false)
+      'addr': order.deliveryAddress as String,
+    if ((order.deliveryLat as double?) != null) 'lat': '${order.deliveryLat}',
+    if ((order.deliveryLng as double?) != null) 'lng': '${order.deliveryLng}',
+  };
+  return '/order?${q.entries.map((e) => '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}').join('&')}';
+}
+
 class RemoteBranch {
   const RemoteBranch({
     required this.id,

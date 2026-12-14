@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AreaController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\Consumer\OrderController as ConsumerOrderController;
+use App\Http\Controllers\Api\FavouriteSupplierController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\RegistrationController;
@@ -37,6 +38,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('me', [MeController::class, 'update']);
 
     Route::get('suppliers/nearby', SupplierNearbyController::class);
+
+    // Consumer favourite suppliers (heart toggle + list).
+    Route::get('favourites',                     [FavouriteSupplierController::class, 'index']);
+    Route::get('favourites/ids',                 [FavouriteSupplierController::class, 'ids']);
+    Route::post('favourites/{supplier}/toggle',  [FavouriteSupplierController::class, 'toggle']);
 
     // Consumer order flow
     Route::prefix('orders')->group(function () {

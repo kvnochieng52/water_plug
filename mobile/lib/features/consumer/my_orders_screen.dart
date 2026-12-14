@@ -278,6 +278,36 @@ class _OrderTile extends StatelessWidget {
                         ],
                       ],
                     ),
+                    if (_terminalStatuses.contains(order.status)) ...[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF00A651),
+                            side: const BorderSide(color: Color(0xFF00A651)),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 2),
+                            minimumSize: const Size(0, 34),
+                          ),
+                          icon: const Icon(Icons.replay, size: 16),
+                          label: const Text('Reorder'),
+                          onPressed: () {
+                            final route = reorderRouteFor(order);
+                            if (route != null) {
+                              context.push(route);
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                      'This order is missing details needed to reorder.'),
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -287,6 +317,14 @@ class _OrderTile extends StatelessWidget {
       ),
     );
   }
+
+  static const _terminalStatuses = {
+    'completed',
+    'delivered',
+    'declined',
+    'cancelled',
+    'expired',
+  };
 
   static String _fmt(DateTime d) {
     final local = d.toLocal();
