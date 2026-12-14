@@ -166,6 +166,7 @@ class OrdersApi {
     String? deliveryContactName,
     String? deliveryContactPhone,
     String? notes,
+    String? promoCode,
   }) async {
     final res = await _client.post(
       _u('/orders'),
@@ -182,6 +183,7 @@ class OrdersApi {
         if (deliveryContactPhone != null && deliveryContactPhone.isNotEmpty)
           'delivery_contact_phone': deliveryContactPhone,
         if (notes != null && notes.isNotEmpty) 'notes': notes,
+        if (promoCode != null && promoCode.isNotEmpty) 'promo_code': promoCode,
       }),
     );
     return _parseOrder(res, extractKey: 'order');

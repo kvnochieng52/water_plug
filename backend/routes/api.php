@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\FavouriteSupplierController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\OrderMessageController;
 use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\PromotionController;
 use App\Http\Controllers\Api\RegistrationController;
 use App\Http\Controllers\Api\SupplierController;
 use App\Http\Controllers\Api\Supplier\AvailabilityController;
@@ -29,6 +30,8 @@ Route::get('areas',      [AreaController::class, 'areas']);
 Route::get('capacities', [AreaController::class, 'capacities']);
 Route::get('suppliers',  [SupplierController::class, 'index']);
 Route::get('products',   [ProductController::class, 'index']);
+Route::get('promotions', [PromotionController::class, 'index']);
+Route::post('promotions/validate', [PromotionController::class, 'validateCode']);
 
 Route::post('webhooks/mpesa/stk-callback', [MpesaController::class, 'stkCallback']);
 

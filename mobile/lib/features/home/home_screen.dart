@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/api/directory_api.dart';
 import '../../core/api/favourites_api.dart';
+import '../../core/api/promotions_api.dart';
 import '../../core/mock/models.dart';
 import '../../core/mock/mock_store.dart';
 import '../auth/location_picker_screen.dart';
@@ -33,6 +34,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   List<RemoteSupplier> _favourites = const [];
   bool _loadingFavourites = true;
   final _favouritesApi = FavouritesApi();
+
+  List<Promotion> _promotions = const [];
+  final _promotionsApi = PromotionsApi();
 
   // User's chosen delivery location (set via the map picker). Shown as a
   // pill on the hero and later carried into the request flow.
@@ -160,6 +164,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _loadRecent();
     _loadProducts();
     _loadFavourites();
+    _loadPromotions();
+  }
+
+  Future<void> _loadPromotions() async {
+    try {
+      final list = await _promotionsApi.fetchActive(limit: 10);
+      if (!mounted) return;
+      setState(() => _promotions = list);
+    } catch (_) {/* silent fail — rail hides when empty */}
   }
 
   Future<void> _loadFavourites() async {
@@ -299,6 +312,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
           ),
+
+          // --- Live promotions (show first when there are any) ---
+          if (_promotions.isNotEmpty) ...[
+            const SliverToBoxAdapter(
+              child: _SectionTitle('Promotions'),
+            ),
+            SliverToBoxAdapter(child: _PromotionsRail(items: _promotions)),
+          ],
 
           // --- Fresh products (lead rail: visual, shoppable) ---
           SliverToBoxAdapter(
@@ -587,6 +608,100 @@ class _Stat extends StatelessWidget {
             style: TextStyle(color: Colors.grey.shade700, fontSize: 11),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PromotionsRail extends StatelessWidget {
+  const _PromotionsRail({required this.items});
+  final List<Promotion> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 120,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (_, i) {
+          final p = items[i];
+          return GestureDetector(
+            onTap: () => context.push('/supplier-details/${p.supplierId}'),
+            child: Container(
+              width: 280,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF00A651), Color(0xFF42A5F5)],
+                ),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  if (p.discountPct != null)
+                    Container(
+                      width: 56,
+                      height: 56,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text('-${p.discountPct}%',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          )),
+                    )
+                  else
+                    const Icon(Icons.local_offer, color: Colors.white, size: 28),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          p.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          p.supplierName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white70, fontSize: 11),
+                        ),
+                        if ((p.description ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            p.description!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 11),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

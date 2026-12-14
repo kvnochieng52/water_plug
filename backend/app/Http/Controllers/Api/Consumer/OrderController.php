@@ -8,6 +8,7 @@ use App\Mail\OrderCompletedMail;
 use App\Mail\OrderReceivedMail;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PromoCode;
 use App\Models\Review;
 use App\Models\Setting;
 use App\Models\Supplier;
@@ -38,6 +39,7 @@ class OrderController extends Controller
             'delivery_lng' => ['nullable', 'numeric', 'between:-180,180'],
             'supplier_id'  => ['nullable', 'integer', 'exists:suppliers,id'],
             'notes'        => ['nullable', 'string', 'max:500'],
+            'promo_code'   => ['nullable', 'string', 'max:40'],
         ]);
 
         $consumer = $request->user()->consumer;
@@ -99,6 +101,21 @@ class OrderController extends Controller
             ], 422);
         }
 
+        // Apply promo code if provided. Invalid codes = 422 so the user
+        // can correct their typo instead of silently ignoring the discount.
+        $promoCode = null;
+        $discount = 0.0;
+        if (!empty($data['promo_code'])) {
+            $promoCode = PromoCode::whereRaw('UPPER(code) = ?', [strtoupper($data['promo_code'])])->first();
+            if (!$promoCode || !$promoCode->isValid()) {
+                return response()->json([
+                    'message' => 'Promo code is invalid or has expired.',
+                ], 422);
+            }
+            $discount = $promoCode->discountFor($totalPrice);
+            $totalPrice = max(0, $totalPrice - $discount);
+        }
+
         $commissionPct = (float) Setting::get('commission_pct', 5);
         $commission = round($totalPrice * $commissionPct / 100, 2);
 
@@ -125,6 +142,8 @@ class OrderController extends Controller
             'quantity'      => $quantity,
             'price_kes'     => $totalPrice,
             'commission_kes'=> $commission,
+            'promo_code_id' => $promoCode?->id,
+            'discount_kes'  => $discount,
             'delivery_address' => $data['delivery_address'],
             'delivery_contact_name'  => $data['delivery_contact_name'] ?? $request->user()->name,
             'delivery_contact_phone' => $data['delivery_contact_phone'] ?? $request->user()->phone,
@@ -135,6 +154,10 @@ class OrderController extends Controller
             'status'        => Order::STATUS_PENDING,
             'expires_at'    => now()->addMinutes(self::ORDER_TTL_MINUTES),
         ]);
+
+        if ($promoCode) {
+            $promoCode->increment('used_count');
+        }
 
         $order->load('supplier.user:id,name,phone,email', 'capacity', 'area');
 

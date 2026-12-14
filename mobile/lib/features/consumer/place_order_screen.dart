@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/auth_api.dart';
 import '../../core/api/directory_api.dart';
 import '../../core/api/orders_api.dart';
+import '../../core/api/promotions_api.dart';
 import '../../core/mock/mock_store.dart';
 import '../../core/mock/models.dart';
 import '../auth/location_picker_screen.dart';
@@ -57,14 +58,41 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
   late final TextEditingController _contactName;
   late final TextEditingController _contactPhone;
   final _notes = TextEditingController();
+  final _promoCode = TextEditingController();
+  final _promoApi = PromotionsApi();
 
   // Delivery pin — kept mutable so the map picker can update them after
   // the screen loads. Seeded from the query-string / initial args.
   double? _lat;
   double? _lng;
 
+  // Promo-code state: discount % and whether code was validated.
+  int? _promoDiscountPct;
+  bool _promoChecking = false;
+  String? _promoError;
+
   bool _submitting = false;
   String? _error;
+
+  Future<void> _applyPromo() async {
+    final code = _promoCode.text.trim();
+    if (code.isEmpty) return;
+    setState(() {
+      _promoChecking = true;
+      _promoError = null;
+      _promoDiscountPct = null;
+    });
+    final res = await _promoApi.validateCode(code);
+    if (!mounted) return;
+    setState(() {
+      _promoChecking = false;
+      if (res.valid) {
+        _promoDiscountPct = res.discountPct;
+      } else {
+        _promoError = res.message ?? 'Invalid promo code.';
+      }
+    });
+  }
 
   /// Make sure we have a Sanctum token before hitting /api/orders.
   /// Used when the user signed in with a local-only mock account that
@@ -188,6 +216,7 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
         deliveryContactName: _contactName.text.trim().isEmpty ? null : _contactName.text.trim(),
         deliveryContactPhone: _contactPhone.text.trim().isEmpty ? null : _contactPhone.text.trim(),
         notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+        promoCode: _promoCode.text.trim().isEmpty ? null : _promoCode.text.trim(),
       );
       if (!mounted) return;
       // Replace this screen with the backend order detail so Back goes home.
@@ -320,6 +349,46 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
                     prefixIcon: Icon(Icons.phone),
                     border: OutlineInputBorder(),
                   ),
+                ),
+                const SizedBox(height: 18),
+                _section('Promo code'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _promoCode,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: InputDecoration(
+                          labelText: 'Promo code (optional)',
+                          hintText: 'e.g. WATER10',
+                          prefixIcon: const Icon(Icons.local_offer),
+                          border: const OutlineInputBorder(),
+                          helperText: _promoDiscountPct != null
+                              ? '✓ Applied — ${_promoDiscountPct!}% off'
+                              : _promoError,
+                          helperStyle: TextStyle(
+                            color: _promoDiscountPct != null
+                                ? const Color(0xFF00A651)
+                                : Colors.red,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: 56,
+                      child: OutlinedButton(
+                        onPressed: _promoChecking ? null : _applyPromo,
+                        child: _promoChecking
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Text('Apply'),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 18),
                 _section('Anything else?'),
