@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AreaController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\Consumer\OrderController as ConsumerOrderController;
+use App\Http\Controllers\Api\Consumer\ScheduledOrderController;
 use App\Http\Controllers\Api\FavouriteSupplierController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\OrderMessageController;
@@ -53,6 +54,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('orders/{order}/messages',        [OrderMessageController::class, 'index']);
     Route::post('orders/{order}/messages',       [OrderMessageController::class, 'store']);
     Route::get('orders/{order}/messages/unread', [OrderMessageController::class, 'unreadCount']);
+
+    // Scheduled (one-off future orders + weekly subscription).
+    Route::get('scheduled-orders',               [ScheduledOrderController::class, 'index']);
+    Route::post('scheduled-orders',              [ScheduledOrderController::class, 'store']);
+    Route::delete('scheduled-orders/{schedule}', [ScheduledOrderController::class, 'destroy']);
 
     // Consumer order flow
     Route::prefix('orders')->group(function () {

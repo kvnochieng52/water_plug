@@ -6,6 +6,7 @@ import '../../core/api/auth_api.dart';
 import '../../core/api/directory_api.dart';
 import '../../core/api/orders_api.dart';
 import '../../core/api/promotions_api.dart';
+import '../../core/api/scheduled_orders_api.dart';
 import '../../core/mock/mock_store.dart';
 import '../../core/mock/models.dart';
 import '../auth/location_picker_screen.dart';
@@ -70,6 +71,12 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
   int? _promoDiscountPct;
   bool _promoChecking = false;
   String? _promoError;
+
+  // Schedule-for-later state.
+  bool _schedule = false;
+  bool _weekly = false;
+  DateTime? _scheduledAt;
+  final _schedulesApi = ScheduledOrdersApi();
 
   bool _submitting = false;
   String? _error;
@@ -202,6 +209,40 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
       if (token == null) {
         setState(() => _error =
             'Couldn’t connect your account to the server. Sign out and sign in again.');
+        return;
+      }
+
+      if (_schedule) {
+        if (_scheduledAt == null) {
+          setState(() => _error = 'Pick when the delivery should run.');
+          return;
+        }
+        await _schedulesApi.create(
+          token: token,
+          supplierId: widget.supplierId,
+          capacityId: widget.capacityId,
+          quantity: widget.quantity,
+          deliveryAddress: address,
+          deliveryLat: _lat,
+          deliveryLng: _lng,
+          deliveryContactName: _contactName.text.trim().isEmpty
+              ? null
+              : _contactName.text.trim(),
+          deliveryContactPhone: _contactPhone.text.trim().isEmpty
+              ? null
+              : _contactPhone.text.trim(),
+          notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+          recurrence: _weekly ? 'weekly' : 'once',
+          nextRunAt: _scheduledAt!,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Delivery scheduled.'),
+            backgroundColor: Color(0xFF00A651),
+          ),
+        );
+        context.pushReplacement('/consumer/schedules');
         return;
       }
 
@@ -350,6 +391,63 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
                     border: OutlineInputBorder(),
                   ),
                 ),
+                const SizedBox(height: 18),
+                _section('Schedule'),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Schedule for later'),
+                  subtitle: const Text(
+                    'Create a pending order at a future time instead of now.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  value: _schedule,
+                  onChanged: (v) => setState(() => _schedule = v),
+                ),
+                if (_schedule) ...[
+                  InkWell(
+                    onTap: () async {
+                      final now = DateTime.now();
+                      final date = await showDatePicker(
+                        context: context,
+                        initialDate: _scheduledAt ?? now.add(const Duration(hours: 1)),
+                        firstDate: now,
+                        lastDate: now.add(const Duration(days: 365)),
+                      );
+                      if (date == null || !mounted) return;
+                      final time = await showTimePicker(
+                        context: context,
+                        initialTime: TimeOfDay.fromDateTime(
+                          _scheduledAt ?? now.add(const Duration(hours: 1)),
+                        ),
+                      );
+                      if (time == null) return;
+                      setState(() => _scheduledAt = DateTime(
+                        date.year, date.month, date.day, time.hour, time.minute,
+                      ));
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: 'When to deliver',
+                        prefixIcon: Icon(Icons.event),
+                        border: OutlineInputBorder(),
+                      ),
+                      child: Text(_scheduledAt == null
+                          ? 'Pick a date and time'
+                          : _scheduledAt!.toLocal().toIso8601String().substring(0, 16).replaceFirst('T', ' ')),
+                    ),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Repeat weekly'),
+                    subtitle: const Text(
+                      'A new pending order will be created every 7 days at this time.',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    value: _weekly,
+                    onChanged: (v) => setState(() => _weekly = v),
+                  ),
+                ],
                 const SizedBox(height: 18),
                 _section('Promo code'),
                 Row(

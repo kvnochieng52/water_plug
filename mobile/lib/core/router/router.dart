@@ -9,6 +9,7 @@ import '../../features/consumer/all_products_screen.dart';
 import '../../features/consumer/backend_order_detail_screen.dart';
 import '../../features/consumer/consumer_dashboard_screen.dart';
 import '../../features/consumer/consumer_profile_edit_screen.dart';
+import '../../features/consumer/scheduled_orders_screen.dart';
 import '../../features/consumer/my_orders_screen.dart';
 import '../../features/consumer/nearby_suppliers_screen.dart';
 import '../../features/consumer/order_detail_screen.dart';
@@ -125,6 +126,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/consumer/profile',
         builder: (_, _) => const ConsumerProfileEditScreen(),
+      ),
+      GoRoute(
+        path: '/consumer/schedules',
+        builder: (_, _) => const ScheduledOrdersScreen(),
       ),
       GoRoute(path: '/consumer/orders', builder: (_, _) => const MyOrdersScreen()),
       GoRoute(
