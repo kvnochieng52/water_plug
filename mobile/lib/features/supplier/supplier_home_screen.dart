@@ -66,6 +66,11 @@ class _SupplierHomeScreenState extends ConsumerState<SupplierHomeScreen> {
     if (user == null) {
       return const Scaffold(body: Center(child: Text('Not signed in')));
     }
+    if (user.role != 'supplier') {
+      return const Scaffold(
+        body: Center(child: Text('This screen is only for supplier accounts.')),
+      );
+    }
     final supplier = store.supplierForUser(user.id);
     if (supplier == null) {
       return const Scaffold(body: Center(child: Text('No supplier profile')));

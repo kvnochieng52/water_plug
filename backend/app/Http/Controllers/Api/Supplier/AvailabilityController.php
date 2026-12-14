@@ -12,7 +12,9 @@ class AvailabilityController extends Controller
     {
         $data = $request->validate(['available' => ['required', 'boolean']]);
 
-        $supplier = $request->user()->supplier;
+        $user = $request->user();
+        abort_unless($user?->role === 'supplier', 403, 'Not a supplier account');
+        $supplier = $user->supplier;
         abort_unless($supplier, 403, 'Not a supplier account');
         abort_unless($supplier->isApproved(), 409, 'Account not approved yet');
 

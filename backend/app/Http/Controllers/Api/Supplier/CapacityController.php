@@ -18,10 +18,11 @@ class CapacityController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $supplier = $request->user()->supplier;
-        if (!$supplier) {
+        $user = $request->user();
+        if ($user?->role !== 'supplier' || !$user->supplier) {
             return response()->json(['message' => 'Not a supplier account'], 403);
         }
+        $supplier = $user->supplier;
         $supplier->load('capacities');
         return response()->json([
             'data' => $supplier->capacities->map(function ($c) {
@@ -52,10 +53,11 @@ class CapacityController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        $supplier = $request->user()->supplier;
-        if (!$supplier) {
+        $user = $request->user();
+        if ($user?->role !== 'supplier' || !$user->supplier) {
             return response()->json(['message' => 'Not a supplier account'], 403);
         }
+        $supplier = $user->supplier;
 
         $entries = $request->input('entries');
         if (!is_array($entries) || empty($entries)) {

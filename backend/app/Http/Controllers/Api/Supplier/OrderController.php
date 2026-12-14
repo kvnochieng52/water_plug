@@ -193,7 +193,9 @@ class OrderController extends Controller
 
     protected function supplierOrFail(Request $request)
     {
-        $supplier = $request->user()->supplier;
+        $user = $request->user();
+        abort_unless($user?->role === 'supplier', 403, 'Not a supplier account');
+        $supplier = $user->supplier;
         abort_unless($supplier, 403, 'Not a supplier account');
         return $supplier;
     }

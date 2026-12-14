@@ -33,7 +33,15 @@ class _SupplierOrdersScreenState extends ConsumerState<SupplierOrdersScreen> {
   }
 
   Future<void> _load() async {
-    final token = ref.read(mockStoreProvider).authToken;
+    final store = ref.read(mockStoreProvider);
+    if (store.currentUser?.role != 'supplier') {
+      setState(() {
+        _loading = false;
+        _error = 'This screen is only for supplier accounts.';
+      });
+      return;
+    }
+    final token = store.authToken;
     if (token == null) {
       setState(() {
         _loading = false;

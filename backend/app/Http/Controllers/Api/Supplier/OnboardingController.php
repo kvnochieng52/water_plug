@@ -24,9 +24,11 @@ class OnboardingController extends Controller
 
     public function show(Request $request): JsonResponse
     {
-        $supplier = $request->user()->supplier()
+        $user = $request->user();
+        abort_unless($user?->role === 'supplier', 403, 'Not a supplier account');
+        $supplier = $user->supplier()
             ->with(['areas', 'capacities', 'branches'])
-            ->firstOrCreate(['user_id' => $request->user()->id]);
+            ->firstOrCreate(['user_id' => $user->id]);
 
         return response()->json([
             'supplier' => $supplier,
@@ -130,7 +132,9 @@ class OnboardingController extends Controller
             }
         }
 
-        $supplier = Supplier::firstOrCreate(['user_id' => $request->user()->id]);
+        $user = $request->user();
+        abort_unless($user?->role === 'supplier', 403, 'Not a supplier account');
+        $supplier = Supplier::firstOrCreate(['user_id' => $user->id]);
 
         DB::transaction(function () use ($supplier, $data, $branches, $request) {
             $scalars = collect($data)
