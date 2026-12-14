@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\Consumer;
 
 use App\Http\Controllers\Controller;
+use App\Mail\OrderCancelledMail;
+use App\Mail\OrderCompletedMail;
 use App\Mail\OrderReceivedMail;
 use App\Models\Order;
 use App\Models\Payment;
@@ -224,8 +226,40 @@ class OrderController extends Controller
             }
         });
 
+        $fresh = $order->fresh([
+            'consumer.user:id,name,phone,email',
+            'supplier.user:id,name,phone,email',
+            'capacity',
+            'area',
+        ]);
+
+        $supplierEmail = $fresh?->supplier?->user?->email;
+        if ($supplierEmail && $fresh) {
+            try {
+                Mail::to($supplierEmail)->send(
+                    new OrderCompletedMail($fresh, 'supplier')
+                );
+            } catch (\Throwable $e) {
+                Log::warning('OrderCompletedMail (supplier) failed: '.$e->getMessage(), [
+                    'order_id' => $order->id,
+                ]);
+            }
+        }
+        $consumerEmail = $fresh?->consumer?->user?->email;
+        if ($consumerEmail && $fresh) {
+            try {
+                Mail::to($consumerEmail)->send(
+                    new OrderCompletedMail($fresh, 'consumer')
+                );
+            } catch (\Throwable $e) {
+                Log::warning('OrderCompletedMail (consumer) failed: '.$e->getMessage(), [
+                    'order_id' => $order->id,
+                ]);
+            }
+        }
+
         return response()->json([
-            'order' => $order->fresh(['supplier.user:id,name,phone', 'capacity', 'area']),
+            'order' => $fresh,
             'message' => 'Delivery acknowledged. Thanks for using WaterPlug!',
         ]);
     }
@@ -245,7 +279,27 @@ class OrderController extends Controller
             'cancel_reason'=> $data['reason'] ?? null,
         ]);
 
-        return response()->json(['order' => $order->fresh()]);
+        $fresh = $order->fresh([
+            'consumer.user:id,name,phone,email',
+            'supplier.user:id,name,phone,email',
+            'capacity',
+        ]);
+        $supplierEmail = $fresh?->supplier?->user?->email;
+        if ($supplierEmail && $fresh) {
+            try {
+                Mail::to($supplierEmail)->send(new OrderCancelledMail(
+                    $fresh,
+                    'consumer',
+                    $data['reason'] ?? null,
+                ));
+            } catch (\Throwable $e) {
+                Log::warning('OrderCancelledMail (to supplier) failed: '.$e->getMessage(), [
+                    'order_id' => $order->id,
+                ]);
+            }
+        }
+
+        return response()->json(['order' => $fresh]);
     }
 
     public function review(Request $request, Order $order): JsonResponse

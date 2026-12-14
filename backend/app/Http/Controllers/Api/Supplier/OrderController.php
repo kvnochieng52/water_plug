@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\Supplier;
 
 use App\Http\Controllers\Controller;
 use App\Mail\OrderAcceptedMail;
+use App\Mail\OrderCancelledMail;
+use App\Mail\OrderDeliveredMail;
 use App\Models\Order;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -85,12 +87,34 @@ class OrderController extends Controller
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
 
+        // Capture consumer/supplier for the email before nulling supplier_id.
+        $notify = $order->fresh([
+            'consumer.user:id,name,phone,email',
+            'supplier.user:id,name,phone,email',
+            'capacity',
+        ]);
+
         $order->update([
             'status'         => Order::STATUS_DECLINED,
             'decline_reason' => $data['reason'] ?? null,
             // free up the slot so the consumer could re-request to another supplier
             'supplier_id'    => null,
         ]);
+
+        $consumerEmail = $notify?->consumer?->user?->email;
+        if ($consumerEmail && $notify) {
+            try {
+                Mail::to($consumerEmail)->send(new OrderCancelledMail(
+                    $notify,
+                    'supplier',
+                    $data['reason'] ?? null,
+                ));
+            } catch (\Throwable $e) {
+                Log::warning('OrderCancelledMail (to consumer) failed: '.$e->getMessage(), [
+                    'order_id' => $order->id,
+                ]);
+            }
+        }
 
         return response()->json(['order' => $order->fresh()]);
     }
@@ -122,8 +146,25 @@ class OrderController extends Controller
             'delivered_at' => now(),
         ]);
 
+        $fresh = $order->fresh([
+            'consumer.user:id,name,phone,email',
+            'supplier.user:id,name,phone,email',
+            'capacity',
+        ]);
+
+        $consumerEmail = $fresh?->consumer?->user?->email;
+        if ($consumerEmail && $fresh) {
+            try {
+                Mail::to($consumerEmail)->send(new OrderDeliveredMail($fresh));
+            } catch (\Throwable $e) {
+                Log::warning('OrderDeliveredMail failed: '.$e->getMessage(), [
+                    'order_id' => $order->id,
+                ]);
+            }
+        }
+
         return response()->json([
-            'order' => $order->fresh(),
+            'order' => $fresh,
             'message' => 'Marked as delivered — waiting for the consumer to acknowledge.',
         ]);
     }
