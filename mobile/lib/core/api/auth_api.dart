@@ -85,6 +85,7 @@ class AuthApi {
     required String email,
     required String phone,
     required String password,
+    String? referralCode,
   }) async {
     final res = await _client.post(
       _u('/auth/register-consumer'),
@@ -97,6 +98,8 @@ class AuthApi {
         'email': email,
         'phone': phone,
         'password': password,
+        if (referralCode != null && referralCode.isNotEmpty)
+          'referral_code': referralCode,
       }),
     );
     return _parseAuthResponse(res, idKey: 'user');

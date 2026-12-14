@@ -20,6 +20,7 @@ class _RegisterConsumerScreenState
   final _phone = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
+  final _referral = TextEditingController();
   final _authApi = AuthApi();
   bool _obscure = true;
   bool _submitting = false;
@@ -34,6 +35,7 @@ class _RegisterConsumerScreenState
     _phone.dispose();
     _password.dispose();
     _confirm.dispose();
+    _referral.dispose();
     super.dispose();
   }
 
@@ -72,6 +74,9 @@ class _RegisterConsumerScreenState
         email: email,
         phone: phone,
         password: pwd,
+        referralCode: _referral.text.trim().isEmpty
+            ? null
+            : _referral.text.trim(),
       );
       // 2) Mirror into local state so the router + home work the same.
       store.registerConsumer(name: name, phone: phone, password: pwd);
@@ -176,6 +181,17 @@ class _RegisterConsumerScreenState
                   border: OutlineInputBorder(),
                 ),
                 onSubmitted: (_) => _submit(),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _referral,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(
+                  labelText: 'Referral code (optional)',
+                  hintText: 'e.g. ABC123 — get 10% off your first order',
+                  prefixIcon: Icon(Icons.card_giftcard),
+                  border: OutlineInputBorder(),
+                ),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 12),

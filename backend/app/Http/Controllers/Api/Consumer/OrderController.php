@@ -247,6 +247,35 @@ class OrderController extends Controller
             if ($order->supplier) {
                 $order->supplier()->increment('completed_orders');
             }
+
+            // Referral reward on the consumer's first completed order.
+            // Mints a one-time 10%-off promo code for both the referrer
+            // and the referred user, reusing the shared promo_codes table.
+            $consumerUser = $order->consumer?->user;
+            if ($consumerUser
+                && $consumerUser->referred_by_user_id
+                && !$consumerUser->referral_reward_issued) {
+                $referrer = \App\Models\User::find($consumerUser->referred_by_user_id);
+                if ($referrer) {
+                    \App\Models\PromoCode::create([
+                        'code' => 'REF-'.strtoupper(\Illuminate\Support\Str::random(6)),
+                        'description' => "Referral reward for {$referrer->name}",
+                        'discount_pct' => 10,
+                        'max_uses' => 1,
+                        'expires_at' => now()->addMonths(3),
+                        'active' => true,
+                    ]);
+                    \App\Models\PromoCode::create([
+                        'code' => 'WELCOME-'.strtoupper(\Illuminate\Support\Str::random(6)),
+                        'description' => "Thanks for joining via a referral, {$consumerUser->name}",
+                        'discount_pct' => 10,
+                        'max_uses' => 1,
+                        'expires_at' => now()->addMonths(3),
+                        'active' => true,
+                    ]);
+                    $consumerUser->update(['referral_reward_issued' => true]);
+                }
+            }
         });
 
         $fresh = $order->fresh([

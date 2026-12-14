@@ -25,8 +25,14 @@ class RegistrationController extends Controller
             'email'    => ['required', 'email', 'max:160', Rule::unique('users', 'email')],
             'phone'    => ['required', 'regex:/^\+?\d{9,15}$/'],
             'password' => ['required', 'string', 'min:6', 'max:120'],
+            'referral_code' => ['nullable', 'string', 'max:10'],
         ]);
         $phone = $this->normalisePhone($data['phone']);
+
+        $referrer = null;
+        if (!empty($data['referral_code'])) {
+            $referrer = User::where('referral_code', strtoupper($data['referral_code']))->first();
+        }
 
         if (User::where('phone', $phone)->exists()) {
             return response()->json([
@@ -34,7 +40,7 @@ class RegistrationController extends Controller
             ], 422);
         }
 
-        [$user, $token] = DB::transaction(function () use ($data, $phone) {
+        [$user, $token] = DB::transaction(function () use ($data, $phone, $referrer) {
             $user = User::create([
                 'name'              => $data['name'],
                 'email'             => $data['email'],
@@ -42,6 +48,7 @@ class RegistrationController extends Controller
                 'role'              => 'consumer',
                 'password'          => Hash::make($data['password']),
                 'phone_verified_at' => now(),
+                'referred_by_user_id' => $referrer?->id,
             ]);
             Consumer::create(['user_id' => $user->id]);
 
