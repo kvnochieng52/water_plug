@@ -47,6 +47,14 @@ class _SupplierOnboardingScreenState
   String? _logoPath;        // local path when user picks a new file
   String? _remoteLogoUrl;   // remote URL rendered until replaced
 
+  // Hours + vacation state.
+  TimeOfDay? _opensAt;
+  TimeOfDay? _closesAt;
+  bool _operatesSundays = false;
+  bool _onVacation = false;
+  DateTime? _vacationUntil;
+  final _vacationMessage = TextEditingController();
+
   bool _busy = false;
 
   @override
@@ -115,6 +123,16 @@ class _SupplierOnboardingScreenState
               )));
         }
 
+        _opensAt = _parseHHmm(profile?['operating_hours_start'] as String?);
+        _closesAt = _parseHHmm(profile?['operating_hours_end'] as String?);
+        _operatesSundays = (profile?['operates_sundays'] as bool?) ?? false;
+        _onVacation = (profile?['on_vacation'] as bool?) ?? false;
+        final until = profile?['vacation_until'] as String?;
+        _vacationUntil =
+            until != null && until.isNotEmpty ? DateTime.tryParse(until) : null;
+        _vacationMessage.text =
+            (profile?['vacation_message'] as String?) ?? '';
+
         _loading = false;
       });
     } catch (e) {
@@ -128,6 +146,19 @@ class _SupplierOnboardingScreenState
 
   String _storageUrlFor(String path) => '${_api.storageBaseUrl}/storage/$path';
 
+  TimeOfDay? _parseHHmm(String? s) {
+    if (s == null || s.isEmpty) return null;
+    final parts = s.split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null) return null;
+    return TimeOfDay(hour: h, minute: m);
+  }
+
+  String _formatHHmm(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
   @override
   void dispose() {
     _name.dispose();
@@ -137,6 +168,7 @@ class _SupplierOnboardingScreenState
     _idNumber.dispose();
     _tagline.dispose();
     _bio.dispose();
+    _vacationMessage.dispose();
     super.dispose();
   }
 
@@ -277,6 +309,14 @@ class _SupplierOnboardingScreenState
         bio: _bio.text.trim().isEmpty ? null : _bio.text.trim(),
         branches: branchesPayload,
         logoPath: newLogo,
+        operatingHoursStart: _opensAt == null ? '' : _formatHHmm(_opensAt!),
+        operatingHoursEnd: _closesAt == null ? '' : _formatHHmm(_closesAt!),
+        operatesSundays: _operatesSundays,
+        onVacation: _onVacation,
+        vacationUntil: _vacationUntil == null
+            ? ''
+            : _vacationUntil!.toIso8601String().split('T').first,
+        vacationMessage: _vacationMessage.text.trim(),
       );
 
       await _authApi.updateMe(
@@ -504,6 +544,26 @@ class _SupplierOnboardingScreenState
                             onAdd: _addBranch,
                             onEdit: _editBranch,
                             onRemove: _removeBranch,
+                          ),
+                          const SizedBox(height: 20),
+
+                          // --- Hours & availability ---
+                          _section('Hours & availability'),
+                          _HoursEditor(
+                            opensAt: _opensAt,
+                            closesAt: _closesAt,
+                            operatesSundays: _operatesSundays,
+                            onVacation: _onVacation,
+                            vacationUntil: _vacationUntil,
+                            vacationMessage: _vacationMessage,
+                            onOpensAt: (t) => setState(() => _opensAt = t),
+                            onClosesAt: (t) => setState(() => _closesAt = t),
+                            onSundays: (v) =>
+                                setState(() => _operatesSundays = v),
+                            onVacationToggle: (v) =>
+                                setState(() => _onVacation = v),
+                            onVacationUntil: (d) =>
+                                setState(() => _vacationUntil = d),
                           ),
                           const SizedBox(height: 24),
 
@@ -792,6 +852,166 @@ class _ErrorBlock extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _HoursEditor extends StatelessWidget {
+  const _HoursEditor({
+    required this.opensAt,
+    required this.closesAt,
+    required this.operatesSundays,
+    required this.onVacation,
+    required this.vacationUntil,
+    required this.vacationMessage,
+    required this.onOpensAt,
+    required this.onClosesAt,
+    required this.onSundays,
+    required this.onVacationToggle,
+    required this.onVacationUntil,
+  });
+
+  final TimeOfDay? opensAt;
+  final TimeOfDay? closesAt;
+  final bool operatesSundays;
+  final bool onVacation;
+  final DateTime? vacationUntil;
+  final TextEditingController vacationMessage;
+  final void Function(TimeOfDay?) onOpensAt;
+  final void Function(TimeOfDay?) onClosesAt;
+  final void Function(bool) onSundays;
+  final void Function(bool) onVacationToggle;
+  final void Function(DateTime?) onVacationUntil;
+
+  String _fmt(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _TimeField(
+                label: 'Opens at',
+                value: opensAt,
+                onPick: onOpensAt,
+                formatted: opensAt == null ? '—' : _fmt(opensAt!),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _TimeField(
+                label: 'Closes at',
+                value: closesAt,
+                onPick: onClosesAt,
+                formatted: closesAt == null ? '—' : _fmt(closesAt!),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Open on Sundays'),
+          value: operatesSundays,
+          onChanged: onSundays,
+        ),
+        const Divider(height: 1),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('On vacation'),
+          subtitle: const Text(
+            'Temporarily hide your account from new orders.',
+            style: TextStyle(fontSize: 12),
+          ),
+          value: onVacation,
+          onChanged: onVacationToggle,
+        ),
+        if (onVacation) ...[
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: () async {
+              final now = DateTime.now();
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: vacationUntil ?? now.add(const Duration(days: 7)),
+                firstDate: now,
+                lastDate: now.add(const Duration(days: 365)),
+              );
+              onVacationUntil(picked);
+            },
+            borderRadius: BorderRadius.circular(8),
+            child: InputDecorator(
+              decoration: const InputDecoration(
+                labelText: 'Vacation until',
+                prefixIcon: Icon(Icons.event),
+                border: OutlineInputBorder(),
+              ),
+              child: Text(
+                vacationUntil == null
+                    ? 'No end date set'
+                    : vacationUntil!.toIso8601String().split('T').first,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: vacationMessage,
+            maxLength: 160,
+            decoration: const InputDecoration(
+              labelText: 'Message to customers (optional)',
+              hintText: 'Back on Monday — thanks for your patience!',
+              prefixIcon: Icon(Icons.message),
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _TimeField extends StatelessWidget {
+  const _TimeField({
+    required this.label,
+    required this.value,
+    required this.onPick,
+    required this.formatted,
+  });
+
+  final String label;
+  final TimeOfDay? value;
+  final void Function(TimeOfDay?) onPick;
+  final String formatted;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () async {
+        final picked = await showTimePicker(
+          context: context,
+          initialTime: value ?? const TimeOfDay(hour: 8, minute: 0),
+        );
+        onPick(picked);
+      },
+      borderRadius: BorderRadius.circular(8),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: const Icon(Icons.schedule),
+          border: const OutlineInputBorder(),
+          suffixIcon: value == null
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: () => onPick(null),
+                ),
+        ),
+        child: Text(formatted),
       ),
     );
   }

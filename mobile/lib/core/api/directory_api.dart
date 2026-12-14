@@ -26,6 +26,12 @@ class RemoteSupplier {
     required this.areaNames,
     required this.branches,
     this.createdAt,
+    this.isVerified = false,
+    this.isOnVacation = false,
+    this.isOpenNow = true,
+    this.vacationMessage,
+    this.openingHoursStart,
+    this.openingHoursEnd,
   });
 
   final int id;
@@ -46,6 +52,20 @@ class RemoteSupplier {
   final List<String> areaNames;
   final List<RemoteBranch> branches;
   final DateTime? createdAt;
+
+  /// Admin has set verified_at.
+  final bool isVerified;
+
+  /// Supplier toggled vacation mode. Hides from orders UI.
+  final bool isOnVacation;
+
+  /// False when "now" falls outside operating_hours_start/end or it's a day
+  /// of the week the supplier doesn't serve.
+  final bool isOpenNow;
+
+  final String? vacationMessage;
+  final String? openingHoursStart;
+  final String? openingHoursEnd;
 
   factory RemoteSupplier.fromJson(Map<String, dynamic> m) => RemoteSupplier(
         id: (m['id'] as num).toInt(),
@@ -71,6 +91,12 @@ class RemoteSupplier {
             .map((b) => RemoteBranch.fromJson(b as Map<String, dynamic>))
             .toList(),
         createdAt: DateTime.tryParse(m['created_at'] as String? ?? ''),
+        isVerified: (m['is_verified'] as bool?) ?? false,
+        isOnVacation: (m['is_on_vacation'] as bool?) ?? false,
+        isOpenNow: (m['is_open_now'] as bool?) ?? true,
+        vacationMessage: m['vacation_message'] as String?,
+        openingHoursStart: m['operating_hours_start'] as String?,
+        openingHoursEnd: m['operating_hours_end'] as String?,
       );
 }
 

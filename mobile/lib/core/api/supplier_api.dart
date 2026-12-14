@@ -35,6 +35,12 @@ class SupplierApi {
     Map<int, double>? capacityPrices,
     List<Map<String, dynamic>>? branches,
     String? logoPath,
+    String? operatingHoursStart,
+    String? operatingHoursEnd,
+    bool? operatesSundays,
+    bool? onVacation,
+    String? vacationUntil,   // ISO yyyy-MM-dd or empty string to clear
+    String? vacationMessage, // '' to clear
   }) async {
     final needsMultipart = logoPath != null || branches != null;
 
@@ -49,6 +55,24 @@ class SupplierApi {
         payload['capacities'] = capacityPrices.entries
             .map((e) => {'capacity_id': e.key, 'price_kes': e.value})
             .toList();
+      }
+      if (operatingHoursStart != null) {
+        payload['operating_hours_start'] =
+            operatingHoursStart.isEmpty ? null : operatingHoursStart;
+      }
+      if (operatingHoursEnd != null) {
+        payload['operating_hours_end'] =
+            operatingHoursEnd.isEmpty ? null : operatingHoursEnd;
+      }
+      if (operatesSundays != null) payload['operates_sundays'] = operatesSundays;
+      if (onVacation != null) payload['on_vacation'] = onVacation;
+      if (vacationUntil != null) {
+        payload['vacation_until'] =
+            vacationUntil.isEmpty ? null : vacationUntil;
+      }
+      if (vacationMessage != null) {
+        payload['vacation_message'] =
+            vacationMessage.isEmpty ? null : vacationMessage;
       }
       final res = await _client.post(
         _u('/supplier/onboarding'),
@@ -84,6 +108,22 @@ class SupplierApi {
     }
     if (branches != null) {
       req.fields['branches'] = jsonEncode(branches);
+    }
+    if (operatingHoursStart != null) {
+      req.fields['operating_hours_start'] = operatingHoursStart;
+    }
+    if (operatingHoursEnd != null) {
+      req.fields['operating_hours_end'] = operatingHoursEnd;
+    }
+    if (operatesSundays != null) {
+      req.fields['operates_sundays'] = operatesSundays ? '1' : '0';
+    }
+    if (onVacation != null) {
+      req.fields['on_vacation'] = onVacation ? '1' : '0';
+    }
+    if (vacationUntil != null) req.fields['vacation_until'] = vacationUntil;
+    if (vacationMessage != null) {
+      req.fields['vacation_message'] = vacationMessage;
     }
     if (logoPath != null && logoPath.isNotEmpty) {
       req.files.add(await http.MultipartFile.fromPath('logo', logoPath));

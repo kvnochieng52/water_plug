@@ -37,6 +37,7 @@ class Supplier extends Model
         'emergency_contact_name', 'emergency_contact_phone',
         'languages_spoken',
         'status', 'available',
+        'on_vacation', 'vacation_until', 'vacation_message',
         'rating_avg', 'rating_count', 'completed_orders',
         'verified_at', 'verified_by',
         'registration_paid_at', 'registration_payment_ref',
@@ -67,6 +68,8 @@ class Supplier extends Model
         'last_quality_test_on' => 'date',
         'registration_paid_at' => 'datetime',
         'verified_at' => 'datetime',
+        'on_vacation' => 'boolean',
+        'vacation_until' => 'date',
     ];
 
     protected static function booted(): void
@@ -136,6 +139,46 @@ class Supplier extends Model
     public function hasPaidRegistration(): bool
     {
         return $this->registration_paid_at !== null;
+    }
+
+    public function isVerified(): bool
+    {
+        return $this->verified_at !== null;
+    }
+
+    /**
+     * Returns true when the supplier is currently on vacation. Vacation ends
+     * automatically if `vacation_until` is in the past.
+     */
+    public function isOnVacation(): bool
+    {
+        if (!$this->on_vacation) return false;
+        if ($this->vacation_until && $this->vacation_until->isPast()) return false;
+        return true;
+    }
+
+    /**
+     * Returns true when today/now falls inside the configured opening hours
+     * and the day of the week is being served. Public-holiday respect is a
+     * TODO that depends on a holiday calendar.
+     */
+    public function isOpenNow(): bool
+    {
+        if ($this->isOnVacation()) return false;
+
+        $now = now();
+        if ($now->dayOfWeek === 0 && !$this->operates_sundays) return false;
+
+        $start = $this->operating_hours_start;
+        $end = $this->operating_hours_end;
+        if (!$start || !$end) return true;  // no hours configured → always-on
+
+        $nowHM = $now->format('H:i');
+        if (strcmp($end, $start) < 0) {
+            // Window wraps past midnight.
+            return strcmp($nowHM, $start) >= 0 || strcmp($nowHM, $end) < 0;
+        }
+        return strcmp($nowHM, $start) >= 0 && strcmp($nowHM, $end) < 0;
     }
 
     public function completenessPct(): int

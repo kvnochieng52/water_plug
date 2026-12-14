@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Supplier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class FavouriteSupplierController extends Controller
 {
@@ -39,17 +41,17 @@ class FavouriteSupplierController extends Controller
     {
         $user = $request->user();
 
-        $existing = \DB::table('favourite_suppliers')
+        $existing = DB::table('favourite_suppliers')
             ->where('user_id', $user->id)
             ->where('supplier_id', $supplier->id)
             ->first();
 
         if ($existing) {
-            \DB::table('favourite_suppliers')->where('id', $existing->id)->delete();
+            DB::table('favourite_suppliers')->where('id', $existing->id)->delete();
             return response()->json(['favourited' => false]);
         }
 
-        \DB::table('favourite_suppliers')->insert([
+        DB::table('favourite_suppliers')->insert([
             'user_id'     => $user->id,
             'supplier_id' => $supplier->id,
             'created_at'  => now(),
@@ -65,7 +67,7 @@ class FavouriteSupplierController extends Controller
     public function ids(Request $request): JsonResponse
     {
         $user = $request->user();
-        $ids = \DB::table('favourite_suppliers')
+        $ids = DB::table('favourite_suppliers')
             ->where('user_id', $user->id)
             ->pluck('supplier_id');
         return response()->json(['ids' => $ids]);
@@ -79,12 +81,18 @@ class FavouriteSupplierController extends Controller
             'tagline'         => $s->tagline,
             'phone'           => $s->user?->phone,
             'logo_url'        => $s->profile_photo
-                ? url(\Illuminate\Support\Facades\Storage::url($s->profile_photo))
+                ? url(Storage::url($s->profile_photo))
                 : null,
             'rating_avg'      => (float) $s->rating_avg,
             'rating_count'    => (int) $s->rating_count,
             'completed_orders'=> (int) $s->completed_orders,
             'available'       => (bool) $s->available,
+            'is_verified'     => $s->isVerified(),
+            'is_on_vacation'  => $s->isOnVacation(),
+            'is_open_now'     => $s->isOpenNow(),
+            'vacation_message'=> $s->vacation_message,
+            'operating_hours_start' => $s->operating_hours_start,
+            'operating_hours_end'   => $s->operating_hours_end,
             'water_source'    => $s->water_source,
             'vehicle_type'    => $s->vehicle_type,
             'min_price_kes'   => $s->capacities()->min('price_kes'),

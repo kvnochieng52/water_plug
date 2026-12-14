@@ -31,6 +31,8 @@ Route::prefix('admin')->group(function () {
         Route::post('suppliers/{supplier}/reject',     [AdminSupplierController::class, 'reject'])->name('admin.suppliers.reject');
         Route::post('suppliers/{supplier}/suspend',    [AdminSupplierController::class, 'suspend'])->name('admin.suppliers.suspend');
         Route::post('suppliers/{supplier}/reactivate', [AdminSupplierController::class, 'reactivate'])->name('admin.suppliers.reactivate');
+        Route::post('suppliers/{supplier}/verify',     [AdminSupplierController::class, 'verify'])->name('admin.suppliers.verify');
+        Route::post('suppliers/{supplier}/revoke-verification', [AdminSupplierController::class, 'revokeVerification'])->name('admin.suppliers.revoke-verification');
 
         Route::get('consumers', [AdminConsumerController::class, 'index'])->name('admin.consumers.index');
 

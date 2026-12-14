@@ -97,4 +97,26 @@ class SupplierController extends Controller
         ]);
         return back()->with('status', "Supplier #{$supplier->id} reactivated.");
     }
+
+    /**
+     * Set verified_at on an already-approved supplier. Separate from
+     * approve() so verification can be revoked/re-granted independently.
+     */
+    public function verify(Supplier $supplier): RedirectResponse
+    {
+        $supplier->update([
+            'verified_at' => now(),
+            'verified_by' => auth()->id(),
+        ]);
+        return back()->with('status', "Supplier #{$supplier->id} marked as verified.");
+    }
+
+    public function revokeVerification(Supplier $supplier): RedirectResponse
+    {
+        $supplier->update([
+            'verified_at' => null,
+            'verified_by' => null,
+        ]);
+        return back()->with('status', "Supplier #{$supplier->id} verification revoked.");
+    }
 }

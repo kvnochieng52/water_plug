@@ -185,6 +185,28 @@
                         </button>
                     </form>
                 @endif
+
+                @if ($supplier->status === 'approved')
+                    @if ($supplier->verified_at === null)
+                        <form method="POST" action="{{ route('admin.suppliers.verify', $supplier) }}" class="mt-3">
+                            @csrf
+                            <button class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm">
+                                ✓ Mark as verified
+                            </button>
+                        </form>
+                    @else
+                        <div class="mt-3 flex items-center gap-2 text-sm text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
+                            <span>✓ Verified on {{ $supplier->verified_at->format('Y-m-d') }}</span>
+                        </div>
+                        <form method="POST" action="{{ route('admin.suppliers.revoke-verification', $supplier) }}" class="mt-2">
+                            @csrf
+                            <button class="w-full py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm"
+                                    onclick="return confirm('Revoke verification?')">
+                                Revoke verification
+                            </button>
+                        </form>
+                    @endif
+                @endif
             </div>
 
             {{-- Areas served --}}

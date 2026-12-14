@@ -946,21 +946,31 @@ class _RemoteSupplierCard extends StatelessWidget {
                         Row(
                           children: [
                             Expanded(
-                              child: Text(
-                                supplier.businessName,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                              child: Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      supplier.businessName,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (supplier.isVerified) ...[
+                                    const SizedBox(width: 4),
+                                    const Tooltip(
+                                      message: 'Verified supplier',
+                                      child: Icon(Icons.verified,
+                                          size: 14, color: Color(0xFF1976D2)),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
-                            if (supplier.available) ...[
-                              const SizedBox(width: 4),
-                              const Icon(Icons.circle,
-                                  size: 7, color: Color(0xFF00A651)),
-                            ],
+                            _AvailabilityDot(supplier: supplier),
                             FavouriteHeart(supplierId: supplier.id, size: 18),
                           ],
                         ),
@@ -1020,6 +1030,62 @@ class _RemoteSupplierCard extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (_) => _RemoteSupplierSheet(supplier: s),
+    );
+  }
+}
+
+/// A tiny status pill — green dot "Available", orange "Closed", or a
+/// vacation indicator depending on which of the three flags is set.
+class _AvailabilityDot extends StatelessWidget {
+  const _AvailabilityDot({required this.supplier});
+  final RemoteSupplier supplier;
+
+  @override
+  Widget build(BuildContext context) {
+    late final Color color;
+    late final String label;
+    late final IconData icon;
+    if (supplier.isOnVacation) {
+      color = Colors.amber.shade700;
+      label = 'On vacation';
+      icon = Icons.beach_access;
+    } else if (!supplier.isOpenNow) {
+      color = Colors.grey.shade600;
+      label = 'Closed';
+      icon = Icons.schedule;
+    } else if (supplier.available) {
+      color = const Color(0xFF00A651);
+      label = 'Open';
+      icon = Icons.circle;
+    } else {
+      color = Colors.grey.shade400;
+      label = 'Offline';
+      icon = Icons.pause_circle;
+    }
+    return Tooltip(
+      message: label,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 10, color: color),
+            const SizedBox(width: 3),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
