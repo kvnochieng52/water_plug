@@ -52,6 +52,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('favourites/ids',                 [FavouriteSupplierController::class, 'ids']);
     Route::post('favourites/{supplier}/toggle',  [FavouriteSupplierController::class, 'toggle']);
 
+    // Disputes — either side can open, list, view their own.
+    Route::get('disputes',                 [App\Http\Controllers\Api\DisputeController::class, 'index']);
+    Route::post('orders/{order}/disputes', [App\Http\Controllers\Api\DisputeController::class, 'store']);
+
     // Order messages — both consumer and supplier can read/write their own
     // order's thread. Controller enforces side-of-order authorisation.
     Route::get('orders/{order}/messages',        [OrderMessageController::class, 'index']);

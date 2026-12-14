@@ -29,6 +29,11 @@ class Order extends Model
         self::STATUS_CANCELLED, self::STATUS_EXPIRED,
     ];
 
+    public function disputes()
+    {
+        return $this->hasMany(\App\Models\Dispute::class);
+    }
+
     protected $fillable = [
         'reference',
         'consumer_id', 'supplier_id', 'area_id', 'capacity_id',

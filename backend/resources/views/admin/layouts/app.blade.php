@@ -38,6 +38,9 @@
             <a href="{{ route('admin.orders.index') }}" class="block px-3 py-2 rounded-lg {{ $active('admin.orders.*') }}">
                 <span class="inline-block w-5 mr-1">🧾</span> Orders
             </a>
+            <a href="{{ route('admin.disputes.index') }}" class="block px-3 py-2 rounded-lg {{ $active('admin.disputes.*') }}">
+                <span class="inline-block w-5 mr-1">⚖️</span> Disputes
+            </a>
         </nav>
         <div class="p-4 border-t border-slate-800">
             <form method="POST" action="{{ route('admin.logout') }}">

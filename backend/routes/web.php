@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\Admin\ConsumerController as AdminConsumerController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\DisputeController as AdminDisputeController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\SupplierController as AdminSupplierController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
@@ -39,5 +40,8 @@ Route::prefix('admin')->group(function () {
         Route::get('orders', [AdminOrderController::class, 'index'])->name('admin.orders.index');
         Route::get('orders/{order}', [AdminOrderController::class, 'show'])->name('admin.orders.show');
         Route::patch('orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('admin.orders.updateStatus');
+
+        Route::get('disputes', [AdminDisputeController::class, 'index'])->name('admin.disputes.index');
+        Route::post('disputes/{dispute}/resolve', [AdminDisputeController::class, 'resolve'])->name('admin.disputes.resolve');
     });
 });
